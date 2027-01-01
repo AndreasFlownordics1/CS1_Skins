@@ -7,6 +7,11 @@ Network Skins, https://github.com/boformer/NetworkSkins
   src/Skins/Kinds.cs uses some of its rules for telling lights and other things on a road apart.
   Copyright (c) 2019 boformer.
 
+Hide Crosswalks, https://github.com/CitiesSkylinesMods/HideCrosswalks
+
+  src/Skins/Marks.cs covers the markings in the picture of a junction in the way Hide Crosswalks does.
+  Copyright (c) 2015 Svetlozar, under the same MIT License as below.
+
 These parts are used under this license:
 
 MIT License

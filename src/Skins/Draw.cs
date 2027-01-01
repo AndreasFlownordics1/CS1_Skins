@@ -10,6 +10,7 @@ namespace CS1Skins
             public Look Look;
             public NetInfo.Lane[] Lanes;
             public NetInfo.Segment[] Segments;
+            public bool Marks;
             public bool Held;
         }
 
@@ -22,6 +23,7 @@ namespace CS1Skins
         [System.ThreadStatic] public static Look CurrentLook;
         [System.ThreadStatic] public static NetInfo.Lane[] CurrentLanes;
         [System.ThreadStatic] public static NetInfo.Segment[] CurrentSegments;
+        [System.ThreadStatic] public static bool HideMarks;
 
         public static Swap Begin(NetInfo info, Look look)
         {
@@ -29,6 +31,7 @@ namespace CS1Skins
             swap.Look = CurrentLook;
             swap.Lanes = CurrentLanes;
             swap.Segments = CurrentSegments;
+            swap.Marks = HideMarks;
             swap.Held = true;
             if (info == null || look == null || look.MissingPrefab) return swap;
             CurrentLook = look;
@@ -43,6 +46,7 @@ namespace CS1Skins
             CurrentLook = swap.Look;
             CurrentLanes = swap.Lanes;
             CurrentSegments = swap.Segments;
+            HideMarks = swap.Marks;
         }
 
         public static Swap Held()
@@ -51,10 +55,12 @@ namespace CS1Skins
             swap.Look = CurrentLook;
             swap.Lanes = CurrentLanes;
             swap.Segments = CurrentSegments;
+            swap.Marks = HideMarks;
             swap.Held = true;
             CurrentLook = null;
             CurrentLanes = null;
             CurrentSegments = null;
+            HideMarks = false;
             return swap;
         }
 
@@ -192,35 +198,35 @@ namespace CS1Skins
             return CurrentSegments ?? original;
         }
 
-        /// <summary>The close-up junction draws this mesh. An empty mesh leaves the road and takes the markings away.</summary>
-        public static Mesh NodeMeshOf(NetInfo.Node node)
+        /// <summary>Crossings and stop lines are painted on the surface of the junction. So the surface stays and is drawn with another material.</summary>
+        public static Material NodeMaterialOf(NetInfo.Node node, Material own)
         {
-            if (node == null) return null;
-            if (CurrentLook != null && CurrentLook.HideNodeMarks)
-            {
-                Mesh empty = EmptyMarks();
-                if (empty != null) return empty;
-            }
-            return node.m_nodeMesh;
+            return Bare(node) ? Marks.Without(own) : own;
         }
 
-        private static Mesh _emptyMarks;
-
-        private static Mesh EmptyMarks()
+        /// <summary>The simple model for a distance has the markings too, so the full one is drawn as far as the game draws single junctions.</summary>
+        public static float NodeDistanceOf(NetInfo.Node node, float own)
         {
-            if (_emptyMarks == null)
-            {
-                try
-                {
-                    _emptyMarks = new Mesh();
-                    _emptyMarks.name = "CS1_Skins empty marks";
-                }
-                catch (System.Exception)
-                {
-                    return null;
-                }
-            }
-            return _emptyMarks;
+            return Bare(node) ? Mathf.Max(own, 100000f) : own;
+        }
+
+        /// <summary>Tracks and wires through the junction have no crossings. A node from Adaptive Networks is a class of its own, with pictures laid out in another way.</summary>
+        private static bool Bare(NetInfo.Node node)
+        {
+            return HideMarks && node != null && !node.m_directConnect && node.GetType() == typeof(NetInfo.Node);
+        }
+
+        /// <summary>Each road into a junction is drawn by itself, and its own segment says whether the markings go.</summary>
+        public static bool WantsBare(ushort node, NetNode.FlagsLong flags, int data)
+        {
+            if ((flags & NetNode.FlagsLong.Junction) == 0 || (data & 0x88) != 0 || Manager.Applied.Count == 0 || !NetManager.exists) return false;
+            NetManager net = NetManager.instance;
+            ushort segment = net.m_nodes.m_buffer[node].GetSegment(data & 7);
+            if (segment == 0) return false;
+            Look look = Manager.Segment(segment);
+            if (look == null || !look.HideNodeMarks) return false;
+            NetInfo info = net.m_segments.m_buffer[segment].Info;
+            return info != null && info.m_netAI is RoadBaseAI;
         }
     }
 }

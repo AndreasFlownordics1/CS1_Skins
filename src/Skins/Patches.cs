@@ -85,9 +85,10 @@ namespace CS1Skins
             __state = Draw.Begin(__instance.Info, Manager.Segment(segmentID));
         }
 
-        public static void BeforeNodeDraw(ushort nodeID, NetInfo info, out Draw.Swap __state)
+        public static void BeforeNodeDraw(ushort nodeID, NetInfo info, NetNode.FlagsLong flags, ref RenderManager.Instance data, out Draw.Swap __state)
         {
             __state = Draw.Begin(info, Manager.Node(nodeID));
+            Draw.HideMarks = Draw.WantsBare(nodeID, flags, data.m_dataInt0);
         }
 
         public static void BeforeNodeId(ushort nodeID, out Draw.Swap __state)
@@ -192,12 +193,34 @@ namespace CS1Skins
             {
                 if (all[i].opcode != OpCodes.Ldfld) continue;
                 FieldInfo field = all[i].operand as FieldInfo;
+                MethodInfo after = After(field);
+                if (after != null)
+                {
+                    // The read itself stays, since other mods look for it. The node is kept beside it and both are handed on.
+                    CodeInstruction twice = new CodeInstruction(OpCodes.Dup, null);
+                    twice.labels.AddRange(all[i].labels);
+                    twice.blocks.AddRange(all[i].blocks);
+                    all[i].labels.Clear();
+                    all[i].blocks.Clear();
+                    all.Insert(i, twice);
+                    all.Insert(i + 2, new CodeInstruction(OpCodes.Call, after));
+                    i += 2;
+                    continue;
+                }
                 MethodInfo helper = Helper(field);
                 if (helper == null) continue;
                 all[i].opcode = OpCodes.Call;
                 all[i].operand = helper;
             }
             return all;
+        }
+
+        private static MethodInfo After(FieldInfo field)
+        {
+            if (field == null || field.DeclaringType != typeof(NetInfo.Node)) return null;
+            if (field.Name == "m_nodeMaterial") return typeof(Draw).GetMethod("NodeMaterialOf");
+            if (field.Name == "m_lodRenderDistance") return typeof(Draw).GetMethod("NodeDistanceOf");
+            return null;
         }
 
         private static MethodInfo Helper(FieldInfo field)
@@ -220,7 +243,6 @@ namespace CS1Skins
             if (name == "m_bridgePillarInfo2") return typeof(Draw).GetMethod("Bridge2Of");
             if (name == "m_bridgePillarInfo3") return typeof(Draw).GetMethod("Bridge3Of");
             if (name == "m_bridgePillarInfos") return typeof(Draw).GetMethod("ManyOf");
-            if (field.DeclaringType == typeof(NetInfo.Node) && name == "m_nodeMesh") return typeof(Draw).GetMethod("NodeMeshOf");
             return null;
         }
 

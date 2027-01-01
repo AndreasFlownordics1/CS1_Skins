@@ -29,7 +29,8 @@ if ($patches -notmatch 'BeforeUpgradeLook') { throw 'A road of the same kind can
 if ($patches -notmatch 'CannotUpgrade') { throw 'The game still refuses a new look on a road of the same kind.' }
 if ($manager -notmatch 'Kinds\.Family') { throw 'A look chosen for a road does not reach its elevated pieces, bridges and tunnels.' }
 if ($controller -notmatch 'CopyFrom') { throw 'The pipette does not copy the look of a segment.' }
-if ($patches -notmatch 'NodeMeshOf') { throw 'Hidden intersection markings are still drawn.' }
+if ($patches -notmatch 'NodeMaterialOf') { throw 'Hidden intersection markings are still drawn.' }
+if ($patches -match 'm_nodeMesh') { throw 'Hiding the markings takes the surface of the junction away, and leaves a white hole.' }
 if ($panel -notmatch 'ToggleFavourite') { throw 'The list cannot keep a favourite.' }
 if ($manager -notmatch 'CS1_Skins_ACTIVE') { throw 'The last choice for a road is not kept in the city.' }
 $pure = "$PSScriptRoot\src\Skins\Store.cs", "$PSScriptRoot\src\Skins\Text.cs", "$PSScriptRoot\src\Skins\Keep.cs"

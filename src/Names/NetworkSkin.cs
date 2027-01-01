@@ -11,6 +11,8 @@ namespace NetworkSkins.Skins
         public BuildingInfo m_bridgePillarInfo;
         public BuildingInfo m_middlePillarInfo;
         public CustomDataCollection m_CustomDatas;
+        /// <summary>Hide Crosswalks reads this.</summary>
+        public bool m_nodeMarkingsHidden;
         public int UseCount;
         internal Look Look;
 
@@ -44,6 +46,7 @@ namespace NetworkSkins.Skins
             m_bridgePillarInfo = Look.BridgePillar;
             m_middlePillarInfo = Look.MiddlePillar;
             UseCount = Look.UseCount;
+            m_nodeMarkingsHidden = Look.HideNodeMarks;
             if (Look.Custom != null)
             {
                 m_CustomDatas = new CustomDataCollection();

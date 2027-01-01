@@ -67,6 +67,7 @@ namespace CS1Skins
             Manager.Close();
             Lists.Forget();
             Pictures.Forget();
+            Marks.Forget();
         }
 
         public static void Toggle()

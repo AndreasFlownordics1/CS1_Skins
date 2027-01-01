@@ -8,7 +8,7 @@ A mod for Cities: Skylines 1 that changes the look of one road at a time. Pick a
 
 ## What is here
 
-This is the source code of version 0.2.1, the same that comes with the mod on the Workshop.
+This is the source code of version 0.2.2, the same that comes with the mod on the Workshop.
 
 | Folder | What it holds |
 | --- | --- |

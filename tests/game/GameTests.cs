@@ -41,7 +41,7 @@ internal static class GameTests
             Check(mod.GetType("CS1Skins.Patches").GetMethod("BeforeUpgradeLook") != null, "a road of the same kind can take a new look");
             Check(mod.GetType("CS1Skins.Manager").GetMethod("LookDiffers") != null, "a new look can be told from the look a segment already has");
             Check(mod.GetType("CS1Skins.Controller").GetMethod("CopyFrom") != null, "the pipette can copy a look");
-            Check(mod.GetType("CS1Skins.Draw").GetMethod("NodeMeshOf") != null, "intersection markings can be left undrawn");
+            Check(mod.GetType("CS1Skins.Draw").GetMethod("NodeMeshOf") == null, "the surface of a junction is never taken away");
             Check(mod.GetType("CS1Skins.Manager").GetMethod("SaveActive") != null, "the last choice can be saved");
             Check(typeof(NetTool).GetMethod("CreateNode", BindingFlags.Static | BindingFlags.Public, null, new Type[] { typeof(NetInfo), typeof(NetTool.ControlPoint), typeof(NetTool.ControlPoint), typeof(NetTool.ControlPoint), typeof(FastList<NetTool.NodePosition>), typeof(int), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(ushort), typeof(ushort).MakeByRefType(), typeof(ushort).MakeByRefType(), typeof(ushort).MakeByRefType(), typeof(int).MakeByRefType(), typeof(int).MakeByRefType() }, null) != null, "the game still asks CreateNode before an upgrade");
             Check(mod.GetType("CS1Skins.Record") != null, "the city record can be read");
@@ -249,18 +249,7 @@ internal static class GameTests
         Draw.End(outer);
         Check(info.m_lanes == lanes && info.m_segments == segments && info.m_color.a == color.a && info.m_createPavement && info.m_clipTerrain, "after the whole draw the road type is as it was");
         Check(Draw.LanesOf(info) == lanes, "with no draw in progress the road type's own lanes are read");
-        NetInfo.Node node = new NetInfo.Node();
-        Check(Draw.NodeMeshOf(node) == node.m_nodeMesh, "with no hidden markings the node keeps its own mesh");
-        Look marked = Skin(info);
-        marked.HideNodeMarks = true;
-        Draw.Swap marks = Draw.Begin(info, marked);
-        bool hid = Draw.CurrentLook == marked && Draw.CurrentLook.HideNodeMarks;
-        bool threw = false;
-        try { Draw.NodeMeshOf(node); }
-        catch (Exception) { threw = true; }
-        Draw.End(marks);
-        Check(hid && !threw, "hidden intersection markings are read while the node is drawn");
-        Check(Draw.NodeMeshOf(node) == node.m_nodeMesh, "after that draw the node keeps its own mesh");
+        MarkChecks(info);
 
         bool sawNull = false;
         bool[] stop = new bool[1];
@@ -291,6 +280,76 @@ internal static class GameTests
         Draw.End(held);
         Check(Draw.LanesOf(info) == lanes, "after that exception the road type's own lanes are read again");
     }
+
+    /// <summary>The markings are painted on the surface of the junction. Taking the model away left a white hole.</summary>
+    private static void MarkChecks(NetInfo info)
+    {
+        NetInfo.Node node = new NetInfo.Node();
+        node.m_lodRenderDistance = 300f;
+        Check(Draw.NodeDistanceOf(node, 300f) == 300f, "with no hidden markings a junction is drawn as the game does it");
+        Draw.Swap outer = Draw.Begin(info, Skin(info));
+        Draw.HideMarks = true;
+        Check(Draw.NodeDistanceOf(node, 300f) > 10000f, "with hidden markings the full model is used, since the simple one has the markings");
+        Check((object)Draw.NodeMaterialOf(node, null) == null, "a junction with no material is left alone");
+        node.m_directConnect = true;
+        Check(Draw.NodeDistanceOf(node, 300f) == 300f, "tracks through a junction are left alone");
+        node.m_directConnect = false;
+        Check(Draw.NodeDistanceOf(new OtherNode(), 300f) == 300f, "a node that another mod has made its own is left alone");
+        Draw.Swap inner = Draw.Held();
+        Check(!Draw.HideMarks, "a draw inside the draw starts without it");
+        Draw.End(inner);
+        Check(Draw.HideMarks, "and the outer one goes on with it");
+        Draw.End(outer);
+        Check(!Draw.HideMarks, "after the draw nothing more is hidden");
+        Check(!Draw.WantsBare(1, NetNode.FlagsLong.End, 0), "the end of a road is never touched");
+
+        Color32[] pixels = new Color32[2 * 100];
+        for (int y = 0; y < 100; y++) pixels[2 * y] = pixels[2 * y + 1] = new Color32((byte)(y < 30 ? 255 : y), 0, 0, 255);
+        Color32[] covered = Marks.Cover(pixels, 2, 100);
+        bool bare = true, kept = true;
+        for (int y = 0; y < 100; y++) { bare &= covered[2 * y].r < 100; if (y >= 40) kept &= covered[2 * y + 1].r == y; }
+        Check(bare && kept && covered[0].r == 30 && pixels[0].r == 255, "the crossing is covered and the rest of the picture is as it was");
+
+        // What the game's own method is made into. Other mods look for the same reads, so those have to be there still.
+        int materials = 0, distances = 0, reads = 0, meshes = 0;
+        foreach (MethodInfo m in typeof(NetNode).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic))
+        {
+            if (m.Name != "RenderInstance") continue;
+            List<HarmonyLib.CodeInstruction> made = new List<HarmonyLib.CodeInstruction>(Patches.UseLook(HarmonyLib.PatchProcessor.GetOriginalInstructions(m, null)));
+            for (int i = 2; i < made.Count; i++)
+            {
+                FieldInfo field = made[i].operand as FieldInfo;
+                if (field != null && field.Name == "m_nodeMaterial") reads++;
+                if (field != null && field.Name == "m_nodeMesh") meshes++;
+                MethodInfo called = made[i].operand as MethodInfo;
+                if (called == null || called.DeclaringType != typeof(Draw)) continue;
+                bool pair = made[i - 2].opcode == System.Reflection.Emit.OpCodes.Dup && made[i - 1].opcode == System.Reflection.Emit.OpCodes.Ldfld;
+                if (called.Name == "NodeMaterialOf" && pair && ((FieldInfo)made[i - 1].operand).Name == "m_nodeMaterial") materials++;
+                if (called.Name == "NodeDistanceOf" && pair && ((FieldInfo)made[i - 1].operand).Name == "m_lodRenderDistance") distances++;
+            }
+            ParameterInfo[] given = m.GetParameters();
+            foreach (ParameterInfo p in typeof(Patches).GetMethod("BeforeNodeDraw").GetParameters())
+                Check(p.Name == "__state" || Array.Exists(given, delegate(ParameterInfo g) { return g.Name == p.Name && g.ParameterType == p.ParameterType; }), "the game's node draw has " + p.Name);
+        }
+        string wrong = null;
+        try
+        {
+            HarmonyLib.Harmony harmony = new HarmonyLib.Harmony("CS1_Skins.test");
+            foreach (MethodInfo m in typeof(NetNode).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic))
+            {
+                if (m.Name != "RenderInstance") continue;
+                MethodInfo made = harmony.Patch(m, new HarmonyLib.HarmonyMethod(typeof(Patches).GetMethod("BeforeNodeDraw")), null, new HarmonyLib.HarmonyMethod(typeof(Patches).GetMethod("UseLook")), new HarmonyLib.HarmonyMethod(typeof(Patches).GetMethod("AfterDrawFinal")));
+                System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(made.MethodHandle);
+            }
+            harmony.UnpatchAll("CS1_Skins.test");
+        }
+        catch (Exception e) { wrong = e.ToString(); }
+        Check(wrong == null, "the changed node draw can be put into the game and compiled: " + wrong);
+        Check(materials == 4 && distances == 4, "all four places where the game draws a node ask for its material: " + materials + ", " + distances);
+        Check(reads == 4 && meshes == 4, "what the game reads is still there for other mods: " + reads + ", " + meshes);
+    }
+
+    private sealed class OtherNode : NetInfo.Node { }
 
     private static NetInfo Road()
     {

@@ -52,6 +52,7 @@ namespace CS1Skins
 
             UITextField search = FindObjectOfType<UITextField>();
             yield return StartCoroutine(Click(search, 0.3f));
+            Junction();
             Check(search.hasFocus, "a click in the search field lets the player write");
             foreach (char c in "06 nar") Type(search, c);
             yield return StartCoroutine(Frames(20));
@@ -101,6 +102,42 @@ namespace CS1Skins
         }
 
         /// <summary>A picture of every function, for people to look at.</summary>
+        /// <summary>A junction picture as the game keeps it, where only the graphics card can read it: asphalt with a white crossing at the start.</summary>
+        private void Junction()
+        {
+            Texture2D own = new Texture2D(256, 256, TextureFormat.RGB24, true);
+            Color32[] pixels = new Color32[256 * 256];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = i / 256 < 60 && i % 256 / 16 % 2 == 0 ? new Color32(230, 230, 230, 255) : new Color32(40, 40, 40, 255);
+            own.SetPixels32(pixels);
+            own.Apply(true);
+            own.Compress(true);
+            own.Apply(false, true);
+            Material road = new Material(Shader.Find("Unlit/Texture"));
+            road.mainTexture = own;
+            Material bare = Marks.Without(road);
+            Check(bare != road && bare.mainTexture != own && road.mainTexture == own, "the junction gets a picture of its own, and the road keeps the old one");
+            Check(Brightest(own) > 200, "the test's crossing can be seen: " + Brightest(own));
+            Check(Brightest(bare.mainTexture) < 50 && Brightest(bare.mainTexture) > 30, "the crossing is gone and the asphalt has its color: " + Brightest(bare.mainTexture));
+            Check(Marks.Without(road) == bare, "it is only made once");
+            Material plain = new Material(Shader.Find("Unlit/Texture"));
+            Check(Marks.Without(plain) == plain, "a road with no picture keeps its material");
+            Marks.Forget();
+        }
+
+        private static int Brightest(Texture t)
+        {
+            RenderTexture film = RenderTexture.GetTemporary(t.width, t.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(t, film);
+            RenderTexture.active = film;
+            Texture2D read = new Texture2D(t.width, t.height, TextureFormat.ARGB32, false);
+            read.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0);
+            RenderTexture.active = null;
+            RenderTexture.ReleaseTemporary(film);
+            int most = 0;
+            foreach (Color32 c in read.GetPixels32()) most = Mathf.Max(most, c.g);
+            return most;
+        }
+
         private IEnumerator Shots()
         {
             Wide = 3840; Tall = 2160;
