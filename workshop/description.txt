@@ -47,11 +47,13 @@ The top of the panel says which road you are changing.
 [*]A list shows at most 80 names at a time. Search to find the others.
 [*]When an asset that a look uses is not on your computer, a list says which one as the city opens.
 [*]While Network Skins is on, this mod waits, and a line at the top of the screen says so.
-[*]Mods that ask Network Skins how a road looks, such as Adaptive Networks, get their answer from this one.
+[*]Adaptive Networks works beside this mod, but its own page in the panel of Network Skins is not here. What it stored in the looks of your city is kept.
 [/list]
 
 [h1]If something goes wrong[/h1]
 Write what you did and what happened. The game's log, output_log.txt in the folder Cities_Data, has lines that begin with [CS1_Skins]. Copy only those lines. Other lines can have codes for your login in them.
 
 [h1]Thanks[/h1]
-The idea comes from [url=https://steamcommunity.com/sharedfiles/filedetails/?id=1758376843]Network Skins[/url] by boformer and TPB, kept going as [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3702700108]Network Skins Continued[/url] by Smeulf. The code and the panel here are new.
+The idea comes from [url=https://steamcommunity.com/sharedfiles/filedetails/?id=1758376843]Network Skins[/url] by boformer and TPB, kept going as [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3702700108]Network Skins Continued[/url] by Smeulf. The code and the panel here are new, apart from the names, the saved form and some rules from Network Skins, used under its MIT license, which is in THIRD-PARTY.txt.
+
+Source Code: https://github.com/AndreasFlownordics1/CS1_Skins

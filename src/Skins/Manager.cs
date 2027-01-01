@@ -61,7 +61,7 @@ namespace CS1Skins
                 CanWrite = false;
                 LoadError = city.Error;
                 HeldRecord = city;
-                Mod.Log("The skins in this city could not be read. They stay as they are.");
+                Mod.Log("The skins in this city could not be read. They stay as they are. " + city.Error);
                 return;
             }
             Backup = current ?? legacy;

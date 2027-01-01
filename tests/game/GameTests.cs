@@ -48,6 +48,8 @@ internal static class GameTests
             Check(Record.CurrentKey == "NetworkSkins_APPLIED_SKINS", "the city key stays the old one");
             Check(Record.LegacyKey == "NetworkSkins_SEGMENTS", "the old city key is still read");
             Roundtrip();
+            OldCity();
+            Picking();
             Check(typeof(NetManager).GetField("m_segments") != null, "the game still has the segment list");
             Check(NetManager.MAX_SEGMENT_COUNT == 36864, "the game's own segment limit is still 36864");
             Check(NetManager.MAX_NODE_COUNT == 32768, "the game's own node limit is still 32768");
@@ -98,7 +100,7 @@ internal static class GameTests
         city.Nodes[4] = 1;
         byte[] data = Record.Write(city);
         CityRecord back = Record.Read(data);
-        Check(!back.Failed, "a written record can be read");
+        Check(!back.Failed, "a written record can be read: " + back.Error);
         Check(back.Skins.Count == 1 && back.Skins[0].Prefab == "Basic Road", "the network name comes back");
         Check(back.Skins[0].Parts.Count == 8, "every kind of change comes back");
         Check(back.Skins[0].Parts[0].Name == null && back.Skins[0].Parts[0].Kind == PartKind.Pillar, "a removed pillar stays removed");
@@ -107,6 +109,87 @@ internal static class GameTests
         byte[] parts = Record.WriteParts(skin.Parts);
         List<Part> again = Record.ReadParts(parts);
         Check(Part.SameList(skin.Parts, again), "Select can write and read the parts of a look");
+    }
+
+    /// <summary>A city as Network Skins saves it. Its class name stands in front of the data, so our own writer alone proves nothing.</summary>
+    private static void OldCity()
+    {
+        CityRecord city = Record.Read(Saved(new NetworkSkins.Skins.Serialization.NetworkSkinDataContainer(), 2u));
+        Check(!city.Failed, "a city from Network Skins can be read: " + city.Error);
+        if (city.Failed) return;
+        Check(city.Skins.Count == 1 && city.Skins[0].Prefab == "Basic Road Bridge" && city.Skins[0].Parts.Count == 8, "every look of that city is there");
+        List<Part> parts = city.Skins[0].Parts;
+        Check(parts[0].Kind == PartKind.Surface && parts[0].Number == 2 && parts[1].R == 9 && parts[1].A == 255, "its ground and color are there");
+        Check(parts[2].Name == "Old Light" && parts[2].Distance == 24f && parts[3].Number == 2 && parts[3].Name == "Old Tree", "its lights and trees are there");
+        Check(parts[4].Number == 1 && parts[4].Name == null && parts[5].Name == "Old Wire", "its removed pillar and its wires are there");
+        Check(parts[6].Flags[0] && !parts[6].Flags[1] && parts[6].Flags[6] && parts[7].Custom == "<data />", "its hidden markings and what other mods stored are there");
+        Check(city.Segments.Length == 36864 && city.Segments[36863] == 1 && city.Nodes[32767] == 1, "the last segment and node keep their look");
+        byte[] ours = Record.Write(city);
+        Check(NameIn(ours) == "NetworkSkins.Skins.Serialization.NetworkSkinDataContainer, NetworkSkins, Version=1.3.9594.36333, Culture=neutral, PublicKeyToken=null", "a city saved here has the class name Network Skins looks for");
+        Check(Same(Record.Read(ours), city), "and it can be read again");
+        List<Part> copied = Record.ReadParts(Saved(new NetworkSkins.Skins.Serialization.ModifierDataSerializer.Data(), 2u));
+        Check(copied.Count == 1 && copied[0].Name == "Old Wire", "a look that Select or Move It kept from Network Skins can be read");
+        Check(NameIn(Record.WriteParts(copied)).StartsWith("NetworkSkins.Skins.Serialization.ModifierDataSerializer+Data, NetworkSkins, "), "a look on its own has the old name too");
+
+        // Cities saved with Skins 0.1.0 and 0.2.0 have our own class name.
+        CityRecord first = new CityRecord();
+        first.Skins.Add(new SkinRecord { Prefab = "Our Road" });
+        first.Segments = new ushort[] { 1 };
+        first.Nodes = new ushort[] { 0 };
+        Record.Container box = new Record.Container();
+        box.City = first;
+        CityRecord again = Record.Read(Saved(box, 2u));
+        Check(!again.Failed && again.Skins.Count == 1 && again.Skins[0].Prefab == "Our Road", "a city saved with an earlier version of Skins can still be read");
+
+        using (MemoryStream stream = new MemoryStream())
+        {
+            ColossalFramework.IO.DataSerializer.SerializeArray(stream, ColossalFramework.IO.DataSerializer.Mode.Memory, 0u, new NetworkSkins.Data.SegmentData[] { null, new NetworkSkins.Data.SegmentData(), null });
+            CityRecord oldest = Record.ReadLegacy(stream.ToArray());
+            Check(!oldest.Failed && oldest.Skins.Count == 1 && oldest.Segments[1] == 1 && oldest.Skins[0].Parts[0].Name == "First Light", "a city from the first Network Skins can be read: " + oldest.Error);
+        }
+        Check(Record.Read(new byte[] { 0, 0, 0, 2, 254, 254, 0, 0, 0 }).Failed, "data of another kind is not taken for skins");
+    }
+
+    private static bool Same(CityRecord a, CityRecord b)
+    {
+        if (a.Failed || a.Skins.Count != b.Skins.Count || a.Segments.Length != b.Segments.Length || a.Nodes.Length != b.Nodes.Length) return false;
+        for (int i = 0; i < a.Skins.Count; i++) if (a.Skins[i].Prefab != b.Skins[i].Prefab || !Part.SameList(a.Skins[i].Parts, b.Skins[i].Parts)) return false;
+        for (int i = 0; i < a.Segments.Length; i++) if (a.Segments[i] != b.Segments[i]) return false;
+        for (int i = 0; i < a.Nodes.Length; i++) if (a.Nodes[i] != b.Nodes[i]) return false;
+        return true;
+    }
+
+    private static byte[] Saved(ColossalFramework.IO.IDataContainer box, uint version)
+    {
+        using (MemoryStream stream = new MemoryStream())
+        {
+            ColossalFramework.IO.DataSerializer.Serialize(stream, ColossalFramework.IO.DataSerializer.Mode.Memory, version, box);
+            return stream.ToArray();
+        }
+    }
+
+    /// <summary>The name the game itself reads, caught where Network Skins catches it.</summary>
+    private static string NameIn(byte[] data)
+    {
+        string name = null;
+        try
+        {
+            using (MemoryStream stream = new MemoryStream(data))
+                ColossalFramework.IO.DataSerializer.Deserialize<ColossalFramework.IO.IDataContainer>(stream, ColossalFramework.IO.DataSerializer.Mode.Memory, delegate(string n) { name = n; return null; });
+        }
+        catch (Exception) { }
+        return name;
+    }
+
+    /// <summary>The game leaves segments out of a search as it is made, and then a click on a road finds nothing.</summary>
+    private static void Picking()
+    {
+        ToolBase.RaycastInput aim = SkinTool.Aim(new Ray(Vector3.up, Vector3.down), 1000f, ItemClass.Service.Road, ItemClass.Layer.Default);
+        Check(aim.m_ignoreSegmentFlags == NetSegment.Flags.None, "a click on a road looks for segments");
+        Check(aim.m_ignoreNodeFlags == NetNode.Flags.All, "a click on a road does not stop at a node");
+        Check(aim.m_netService.m_service == ItemClass.Service.Road && aim.m_length == 1000f, "a click looks for the kind it was asked for");
+        Check(SkinTool.LayersOf(InfoManager.InfoMode.None) == ItemClass.Layer.Default, "a click on the ground does not take a tunnel");
+        Check(SkinTool.LayersOf(InfoManager.InfoMode.Underground) == ItemClass.Layer.MetroTunnels, "a tunnel can be clicked in the underground view");
     }
 
     /// <summary>The draw must not leave a road type without lanes, even when RenderSegments ends in the middle.</summary>
@@ -240,5 +323,54 @@ internal static class GameTests
         look.Pavement = false;
         look.Clip = false;
         return look;
+    }
+}
+
+// The classes of Network Skins, with the names and the order of fields it saves with.
+namespace NetworkSkins.Skins.Serialization
+{
+    public class NetworkSkinDataContainer : ColossalFramework.IO.IDataContainer
+    {
+        public void Serialize(ColossalFramework.IO.DataSerializer s)
+        {
+            s.WriteInt32(1);
+            s.WriteUniqueString("Basic Road Bridge");
+            s.WriteInt32(8);
+            s.WriteUInt8(1); s.WriteUInt8(2);
+            s.WriteUInt8(2); s.WriteUInt8(9); s.WriteUInt8(8); s.WriteUInt8(7); s.WriteUInt8(255);
+            s.WriteUInt8(3); s.WriteUniqueString("Old Light"); s.WriteFloat(24f);
+            s.WriteUInt8(4); s.WriteInt32(2); s.WriteUniqueString("Old Tree"); s.WriteFloat(12f);
+            s.WriteUInt8(5); s.WriteInt32(1); s.WriteUniqueString(null);
+            s.WriteUInt8(6); s.WriteUniqueString("Old Wire");
+            s.WriteUInt8(7); s.WriteBool(true); for (int i = 0; i < 5; i++) s.WriteBool(false); s.WriteBool(true);
+            s.WriteUInt8(20); s.WriteUniqueString("<data />");
+            s.WriteInt32(36864);
+            for (int i = 0; i < 36864; i++) s.WriteUInt16(i == 36863 ? 1u : 0u);
+            s.WriteInt32(32768);
+            for (int i = 0; i < 32768; i++) s.WriteUInt16(i == 32767 ? 1u : 0u);
+        }
+
+        public void Deserialize(ColossalFramework.IO.DataSerializer s) { }
+        public void AfterDeserialize(ColossalFramework.IO.DataSerializer s) { }
+    }
+
+    public static class ModifierDataSerializer
+    {
+        public class Data : ColossalFramework.IO.IDataContainer
+        {
+            public void Serialize(ColossalFramework.IO.DataSerializer s) { s.WriteInt32(1); s.WriteUInt8(6); s.WriteUniqueString("Old Wire"); }
+            public void Deserialize(ColossalFramework.IO.DataSerializer s) { }
+            public void AfterDeserialize(ColossalFramework.IO.DataSerializer s) { }
+        }
+    }
+}
+
+namespace NetworkSkins.Data
+{
+    public class SegmentData : ColossalFramework.IO.IDataContainer
+    {
+        public void Serialize(ColossalFramework.IO.DataSerializer s) { s.WriteInt32(8); s.WriteSharedString("First Light"); }
+        public void Deserialize(ColossalFramework.IO.DataSerializer s) { }
+        public void AfterDeserialize(ColossalFramework.IO.DataSerializer s) { }
     }
 }

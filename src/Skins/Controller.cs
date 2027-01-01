@@ -101,6 +101,8 @@ namespace CS1Skins
                 return;
             }
             Chosen = segment;
+            // So that a road tool counts as a new choice afterwards, also for the same road as before.
+            _prefab = null;
             if (_panel != null) _panel.Refresh();
         }
 
@@ -328,6 +330,11 @@ namespace CS1Skins
         public static void Watch()
         {
             if (!PanelOpen || ToolsModifierControl.toolController == null) return;
+            if (Chosen != 0 && (Singleton<NetManager>.instance.m_segments.m_buffer[Chosen].m_flags & NetSegment.Flags.Created) == NetSegment.Flags.None)
+            {
+                Chosen = 0;
+                if (_panel != null) _panel.Refresh();
+            }
             ToolBase current = ToolsModifierControl.toolController.CurrentTool;
             NetTool net = current as NetTool;
             if (net != null)
@@ -335,14 +342,15 @@ namespace CS1Skins
                 NetInfo prefab = net.m_prefab;
                 ushort upgrade = net.m_mode == NetTool.Mode.Upgrade ? UpgradeSegment(net) : (ushort)0;
                 bool changed = prefab != _prefab || (upgrade != 0 && Chosen != upgrade);
+                // The panel is about the road in the tool now, and no longer about the segment that was clicked.
+                if (prefab != _prefab) Chosen = 0;
                 _prefab = prefab;
                 if (upgrade != 0) Chosen = upgrade;
                 if (changed && _panel != null) _panel.Refresh();
                 return;
             }
             if (current != null && !(current is DefaultTool)) return;
-            Hover = SkinTool.Pick();
-            if (Input.GetMouseButtonDown(0) && !UIView.IsInsideUI()) Click(Hover);
+            if (Input.GetMouseButtonDown(0) && !UIView.IsInsideUI()) Click(SkinTool.Pick());
         }
 
         private static ushort UpgradeSegment(NetTool net)

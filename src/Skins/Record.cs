@@ -13,6 +13,67 @@ namespace CS1Skins
         public const string LegacyKey = "NetworkSkins_SEGMENTS";
         public const int SegmentCount = 36864;
         public const int NodeCount = 32768;
+        // The version of the data, and two marks that say a new object of a new class comes.
+        private const int NamePlace = 6;
+
+        // The game writes the name of the class in front of the data, and looks for a class with that name when it reads. So the names are
+        // those of Network Skins: its cities can be read here, and it can read ours.
+        private const string OldFile = ", NetworkSkins, Version=1.3.9594.36333, Culture=neutral, PublicKeyToken=null";
+        public const string CityName = "NetworkSkins.Skins.Serialization.NetworkSkinDataContainer" + OldFile;
+        public const string PartsName = "NetworkSkins.Skins.Serialization.ModifierDataSerializer+Data" + OldFile;
+
+        private static readonly string[] CityNames = { "NetworkSkins.Skins.Serialization.NetworkSkinDataContainer,", "CS1Skins.Record+Container," };
+        private static readonly string[] PartsNames = { "NetworkSkins.Skins.Serialization.ModifierDataSerializer+Data,", "CS1Skins.Record+PartBox," };
+        private static readonly string[] LegacyNames = { "NetworkSkins.Data.SegmentData," };
+
+        /// <summary>Gives the data the name of our class. What comes after the comma is a file and its version, and they can be any.</summary>
+        private static MemoryStream Ours(byte[] data, int at, string[] known, Type type)
+        {
+            int after;
+            string name = NameAt(data, at, out after);
+            for (int i = 0; i < known.Length; i++)
+                if (name.StartsWith(known[i], StringComparison.Ordinal)) return new MemoryStream(Named(data, at, type.AssemblyQualifiedName));
+            throw new InvalidDataException("It is kept as " + name);
+        }
+
+        /// <summary>Each letter is kept as the step from the one before. The first bit says that a letter takes one byte and not two.</summary>
+        private static string NameAt(byte[] data, int at, out int after)
+        {
+            if (data.Length < at + 3) throw new InvalidDataException("It is too short.");
+            bool small = (data[at] & 0x80) != 0;
+            int length = (data[at] & 0x7F) << 16 | data[at + 1] << 8 | data[at + 2];
+            after = at + 3 + (small ? length : 2 * length);
+            if (after > data.Length) throw new InvalidDataException("It is too short.");
+            char[] name = new char[length];
+            int last = 0x80;
+            for (int i = 0; i < length; i++)
+            {
+                last = small ? last + data[at + 3 + i] & 0xFF : last + (data[at + 3 + 2 * i] << 8 | data[at + 4 + 2 * i]) & 0xFFFF;
+                name[i] = (char)last;
+            }
+            return new string(name);
+        }
+
+        private static byte[] Named(byte[] data, int at, string to)
+        {
+            int after;
+            NameAt(data, at, out after);
+            using (MemoryStream stream = new MemoryStream())
+            {
+                stream.Write(data, 0, at);
+                stream.WriteByte((byte)(0x80 | to.Length >> 16));
+                stream.WriteByte((byte)(to.Length >> 8));
+                stream.WriteByte((byte)to.Length);
+                int last = 0x80;
+                for (int i = 0; i < to.Length; i++)
+                {
+                    stream.WriteByte((byte)(to[i] - last));
+                    last = to[i];
+                }
+                stream.Write(data, after, data.Length - after);
+                return stream.ToArray();
+            }
+        }
 
         public static byte[] Write(CityRecord city)
         {
@@ -21,7 +82,7 @@ namespace CS1Skins
             using (MemoryStream stream = new MemoryStream())
             {
                 DataSerializer.Serialize(stream, DataSerializer.Mode.Memory, 2u, box);
-                return stream.ToArray();
+                return Named(stream.ToArray(), NamePlace, CityName);
             }
         }
 
@@ -32,8 +93,8 @@ namespace CS1Skins
             try
             {
                 Container box;
-                using (MemoryStream stream = new MemoryStream(data))
-                    box = DataSerializer.Deserialize<Container>(stream, DataSerializer.Mode.Memory);
+                using (MemoryStream stream = Ours(data, NamePlace, CityNames, typeof(Container)))
+                    box = DataSerializer.Deserialize<Container>(stream, DataSerializer.Mode.Memory, delegate { return typeof(Container); });
                 return box.City ?? city;
             }
             catch (Exception e)
@@ -51,16 +112,16 @@ namespace CS1Skins
             using (MemoryStream stream = new MemoryStream())
             {
                 DataSerializer.Serialize(stream, DataSerializer.Mode.Memory, 2u, box);
-                return stream.ToArray();
+                return Named(stream.ToArray(), NamePlace, PartsName);
             }
         }
 
         public static List<Part> ReadParts(byte[] data)
         {
             if (data == null) return new List<Part>();
-            using (MemoryStream stream = new MemoryStream(data))
+            using (MemoryStream stream = Ours(data, NamePlace, PartsNames, typeof(PartBox)))
             {
-                PartBox box = DataSerializer.Deserialize<PartBox>(stream, DataSerializer.Mode.Memory);
+                PartBox box = DataSerializer.Deserialize<PartBox>(stream, DataSerializer.Mode.Memory, delegate { return typeof(PartBox); });
                 return box.Parts ?? new List<Part>();
             }
         }
@@ -75,8 +136,12 @@ namespace CS1Skins
             try
             {
                 LegacyRow[] rows;
-                using (MemoryStream stream = new MemoryStream(data))
-                    rows = DataSerializer.DeserializeArray<LegacyRow>(stream, DataSerializer.Mode.Memory);
+                // A list: the version, how many, and an empty mark for each segment without a look. The name stands at the first one with a look.
+                int first = 7;
+                while (first < data.Length && data[first] == 255) first++;
+                if (first >= data.Length) return city;
+                using (MemoryStream stream = Ours(data, first + 2, LegacyNames, typeof(LegacyRow)))
+                    rows = DataSerializer.DeserializeArray<LegacyRow>(stream, DataSerializer.Mode.Memory, delegate { return typeof(LegacyRow); });
                 int n = Math.Min(rows.Length, SegmentCount);
                 for (int i = 0; i < n; i++)
                 {

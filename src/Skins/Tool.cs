@@ -39,21 +39,45 @@ namespace CS1Skins
             return FindSegment();
         }
 
+        private static readonly ItemClass.Service[] Services = { ItemClass.Service.Road, ItemClass.Service.PublicTransport, ItemClass.Service.Beautification };
+
         private static ushort FindSegment()
         {
-            if (Camera.main == null) return 0;
-            RaycastInput input = new RaycastInput(Camera.main.ScreenPointToRay(Input.mousePosition), Camera.main.farClipPlane);
-            input.m_netService.m_itemLayers = ItemClass.Layer.Default | ItemClass.Layer.MetroTunnels;
-            input.m_netService.m_service = ItemClass.Service.Road;
-            input.m_ignoreTerrain = true;
-            input.m_ignoreNodeFlags = NetNode.Flags.All;
-            RaycastOutput output;
-            if (RayCast(input, out output) && output.m_netSegment != 0) return output.m_netSegment;
-            input.m_netService.m_service = ItemClass.Service.PublicTransport;
-            if (RayCast(input, out output) && output.m_netSegment != 0) return output.m_netSegment;
-            input.m_netService.m_service = ItemClass.Service.Beautification;
-            if (RayCast(input, out output)) return output.m_netSegment;
-            return 0;
+            Camera camera = Camera.main;
+            if (camera == null || !NetManager.exists) return 0;
+            Ray ray = camera.ScreenPointToRay(Input.mousePosition);
+            InfoManager.InfoMode mode = Singleton<InfoManager>.instance.CurrentMode;
+            ushort found = 0;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < Services.Length; i++)
+            {
+                RaycastOutput output;
+                if (!RayCast(Aim(ray, camera.farClipPlane, Services[i], LayersOf(mode)), out output) || output.m_netSegment == 0) continue;
+                // A track over a road is nearer. Where they meet, the road comes first.
+                float distance = Vector3.Distance(ray.origin, output.m_hitPos);
+                if (distance > nearest - 1f) continue;
+                nearest = distance;
+                found = output.m_netSegment;
+            }
+            return found;
+        }
+
+        /// <summary>The game leaves out every segment unless it is told not to.</summary>
+        public static RaycastInput Aim(Ray ray, float length, ItemClass.Service service, ItemClass.Layer layers)
+        {
+            RaycastInput input = new RaycastInput(ray, length);
+            input.m_netService = new RaycastService(service, ItemClass.SubService.None, layers);
+            input.m_ignoreSegmentFlags = NetSegment.Flags.None;
+            return input;
+        }
+
+        /// <summary>Tunnels can only be picked where the game shows them, or a click on the ground would take one.</summary>
+        public static ItemClass.Layer LayersOf(InfoManager.InfoMode mode)
+        {
+            if (mode == InfoManager.InfoMode.Underground) return ItemClass.Layer.MetroTunnels;
+            if (mode == InfoManager.InfoMode.Transport || mode == InfoManager.InfoMode.Traffic || mode == InfoManager.InfoMode.TrafficRoutes || mode == InfoManager.InfoMode.Tours)
+                return ItemClass.Layer.Default | ItemClass.Layer.MetroTunnels;
+            return ItemClass.Layer.Default;
         }
 
         private static bool UIOver()

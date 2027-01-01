@@ -4,7 +4,7 @@ using ICities;
 using UnityEngine;
 
 [assembly: AssemblyTitle("CS1_Skins")]
-[assembly: AssemblyVersion("0.2.0." + CS1Skins.Mod.Copy)]
+[assembly: AssemblyVersion("0.2.1." + CS1Skins.Mod.Copy)]
 
 namespace CS1Skins
 {
