@@ -1,1 +1,11 @@
 bin/
+__pycache__/
+# Notes and files for the author
+NOTES.md
+workshop/source-code.txt
+results/
+old/
+/game/
+CS1_Skins-prompt.md
+STATUS.md
+research/

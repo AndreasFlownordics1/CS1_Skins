@@ -4,7 +4,7 @@ A mod for Cities: Skylines 1 that changes the look of one road at a time. Pick a
 
 [Get it on the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3865344199)
 
-![Skins](picture.png)
+![Skins](workshop/PreviewImage.png)
 
 ## What is here
 
@@ -14,6 +14,8 @@ This is the source code of version 0.1.0, the same that comes with the mod on th
 | --- | --- |
 | `src/Skins` | The mod, in C# 3 |
 | `src/Names` | A small second file with the names of Network Skins, so that mods made for it find this one |
+| `tests` | What checks the mod, run by `test.ps1` |
+| `workshop` | What belongs to the Workshop page. `WORKSHOP.txt` has the text of the page |
 
 Almost every file begins by telling what it is for. Good places to start: `Controller.cs` ties the parts together, `Patches.cs` is the only file that knows Harmony, and `Record.cs` reads and writes the looks in a city.
 

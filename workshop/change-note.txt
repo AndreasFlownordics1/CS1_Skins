@@ -1,0 +1,1 @@
+Version 0.1.0. The source code is no longer in the download. It is on GitHub. The license of Network Skins, whose code this mod uses parts of, is now next to the mod.

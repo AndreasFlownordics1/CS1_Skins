@@ -1,0 +1,63 @@
+Title
+-----
+Skins
+
+Description (everything below this line, in the Workshop's own markup)
+-----
+[h1]Change the look of one road at a time[/h1]
+
+Pick a stretch of a road, a track or a path and give it other pillars, lights, trees, wires, ground or color. You can also take the pillars, the lights, the trees or the wires away. The rest of the city keeps the look it had.
+
+[h1]Why this one and not Network Skins?[/h1]
+Network Skins is a good mod, and Network Skins Continued keeps it going. This one is written anew to do the same job, with these differences:
+[list]
+[*]You can change a road that is already there. Click it, choose, and it changes at once. With the old one you choose first, and then build or upgrade the road.
+[*]A missing asset does not cost you your choice. When a pillar, a light, a tree or a wire is not on your computer, this mod keeps its name in the city, and it is back when you have the asset again. The old one warns you that such choices are gone once you save.
+[*]If the looks in a city cannot be read, this mod leaves them alone and says so. It does not save over them.
+[*]You can hide the markings at intersections without another mod. The old one only offers that when a mod that hides crosswalks is on too.
+[/list]
+The old one is still the better choice if you want to pick any color and save your own, use the map editor, or have the panel in another language than English. This one has six colors, works in cities, and is in English.
+
+[h1]Do you come from Network Skins?[/h1]
+Turn Network Skins or Network Skins Continued off, turn this one on, and load your city from the main menu. The looks in the city are there. They are saved in the same form, so Network Skins Continued can still read them. The first time you save, use a new name, so that you also have the city as it was.
+
+[h1]How to begin[/h1]
+[list]
+[*]Click the Skins button at the top of the screen. Drag the button to move it.
+[*]Click a stretch of road in the city and choose something in the panel. That stretch changes at once.
+[*]Or take a road from the game's own toolbar first and choose its look. What you build or upgrade with it gets that look.
+[*]Click Pipette and then a stretch of road to copy its look.
+[*]Default takes back one choice. Reset takes back all of them.
+[/list]
+The top of the panel says which road you are changing.
+
+[h1]What you can do[/h1]
+[list]
+[*]Give a bridge other pillars, or none. The panel has one list for the bridge pillar and one for the middle pillar.
+[*]Choose another street light, or none, and set how far apart they stand, from 2 to 100 m.
+[*]Choose other trees for the left side, the middle and the right side, or for all three at once. They have a distance too.
+[*]Change the masts and wires over a track, or take them away.
+[*]Lay pavement, gravel or dirt beside the road, or nothing.
+[*]Give the road one of six colors.
+[*]Hide markings at intersections, arrows, signs, decoration, stops, traffic lights and level crossings. Only the look changes. The traffic does as before.
+[*]Search in the lists. Each line shows the picture that comes with the asset. A right click keeps a name at the top, and Shift and a right click hides it until you search for it.
+[/list]
+
+[h1]Good to know[/h1]
+[list]
+[*]It needs Harmony.
+[*]The looks are saved in the city. Without the mod the city opens with the game's own roads. The looks come back when the mod is on again.
+[*]A look you choose for a road also counts for its slope, its elevated piece, its bridge and its tunnel.
+[*]The mod remembers the last look you chose for each kind of road, and new pieces of that road get it. Click Reset to build with the game's own look again.
+[*]You can upgrade a road to the kind it already is. It gets the new look and is not built again, so rules from TM:PE stay.
+[*]A list shows at most 80 names at a time. Search to find the others.
+[*]When an asset that a look uses is not on your computer, a list says which one as the city opens.
+[*]While Network Skins is on, this mod waits, and a line at the top of the screen says so.
+[*]Mods that ask Network Skins how a road looks, such as Adaptive Networks, get their answer from this one.
+[/list]
+
+[h1]If something goes wrong[/h1]
+Write what you did and what happened. The game's log, output_log.txt in the folder Cities_Data, has lines that begin with [CS1_Skins]. Copy only those lines. Other lines can have codes for your login in them.
+
+[h1]Thanks[/h1]
+The idea comes from [url=https://steamcommunity.com/sharedfiles/filedetails/?id=1758376843]Network Skins[/url] by boformer and TPB, kept going as [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3702700108]Network Skins Continued[/url] by Smeulf. The code and the panel here are new.
