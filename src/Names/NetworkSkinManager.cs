@@ -30,15 +30,21 @@ namespace NetworkSkins.Skins
 
         public void Awake()
         {
-            SegmentSkins = new NetworkSkin[Record.SegmentCount];
-            NodeSkins = new NetworkSkin[Record.NodeCount];
+            SegmentSkins = new NetworkSkin[NetManager.instance.m_segments.m_buffer.Length];
+            NodeSkins = new NetworkSkin[NetManager.instance.m_nodes.m_buffer.Length];
+        }
+
+        /// <summary>The game's lists can have been made longer or shorter since the last city.</summary>
+        private void Fit()
+        {
+            if (SegmentSkins == null || SegmentSkins.Length != NetManager.instance.m_segments.m_buffer.Length || NodeSkins.Length != NetManager.instance.m_nodes.m_buffer.Length) Awake();
         }
 
         public void Take()
         {
             AppliedSkins.Clear();
             _made.Clear();
-            if (SegmentSkins == null) Awake();
+            Fit();
             for (int i = 0; i < SegmentSkins.Length; i++) SegmentSkins[i] = null;
             for (int i = 0; i < NodeSkins.Length; i++) NodeSkins[i] = null;
             for (int i = 0; i < Manager.Applied.Count; i++)
@@ -87,7 +93,7 @@ namespace NetworkSkins.Skins
 
         public void Heard(ushort id, bool segment)
         {
-            if (SegmentSkins == null) Awake();
+            Fit();
             Look look = segment ? Manager.Segment(id) : Manager.Node(id);
             NetworkSkin skin = null;
             if (look != null && !_made.TryGetValue(look, out skin))

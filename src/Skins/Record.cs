@@ -11,8 +11,18 @@ namespace CS1Skins
     {
         public const string CurrentKey = "NetworkSkins_APPLIED_SKINS";
         public const string LegacyKey = "NetworkSkins_SEGMENTS";
+        // As long as the game's own lists are. Another mod can have made them longer, and then the looks follow along.
         public const int SegmentCount = 36864;
         public const int NodeCount = 32768;
+
+        /// <summary>The looks of the roads as they are written. The list is as long as the game's own, and only longer when a road beyond that has a look, so that the city can be read by Network Skins too.</summary>
+        public static ushort[] Trim(ushort[] all, int least)
+        {
+            int length = all.Length;
+            while (length > least && all[length - 1] == 0) length--;
+            if (length != all.Length) Array.Resize(ref all, length);
+            return all;
+        }
         // The version of the data, and two marks that say a new object of a new class comes.
         private const int NamePlace = 6;
 
@@ -130,8 +140,8 @@ namespace CS1Skins
         {
             CityRecord city = new CityRecord();
             city.FromLegacy = true;
-            city.Segments = new ushort[SegmentCount];
-            city.Nodes = new ushort[NodeCount];
+            city.Segments = new ushort[0];
+            city.Nodes = new ushort[0];
             if (data == null) return city;
             try
             {
@@ -142,7 +152,8 @@ namespace CS1Skins
                 if (first >= data.Length) return city;
                 using (MemoryStream stream = Ours(data, first + 2, LegacyNames, typeof(LegacyRow)))
                     rows = DataSerializer.DeserializeArray<LegacyRow>(stream, DataSerializer.Mode.Memory, delegate { return typeof(LegacyRow); });
-                int n = Math.Min(rows.Length, SegmentCount);
+                int n = rows.Length;
+                city.Segments = new ushort[n];
                 for (int i = 0; i < n; i++)
                 {
                     LegacyRow row = rows[i];
@@ -171,10 +182,10 @@ namespace CS1Skins
                 List<SkinRecord> skins = City.Skins;
                 s.WriteInt32(skins.Count);
                 for (int i = 0; i < skins.Count; i++) WriteSkin(s, skins[i]);
-                ushort[] segments = City.Segments ?? new ushort[SegmentCount];
+                ushort[] segments = City.Segments ?? new ushort[0];
                 s.WriteInt32(segments.Length);
                 for (int i = 0; i < segments.Length; i++) s.WriteUInt16(segments[i]);
-                ushort[] nodes = City.Nodes ?? new ushort[NodeCount];
+                ushort[] nodes = City.Nodes ?? new ushort[0];
                 s.WriteInt32(nodes.Length);
                 for (int i = 0; i < nodes.Length; i++) s.WriteUInt16(nodes[i]);
             }

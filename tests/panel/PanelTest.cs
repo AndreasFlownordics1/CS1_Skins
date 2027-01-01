@@ -49,31 +49,63 @@ namespace CS1Skins
             yield return StartCoroutine(Open());
             yield return StartCoroutine(Frames(20));
             Shoot("pillars");
+            Check(Previewed() == null, "nothing is shown large before the player points at something");
+            UIButton third = Row("JPR 03"), fourth = Row("JPR 04");
+            yield return StartCoroutine(Point(third, 0.5f));
+            yield return StartCoroutine(Wait(0.3f));
+            Check(Previewed() == third.text, "what the mouse points at is shown large: " + Previewed());
+            Shoot("preview");
+            yield return StartCoroutine(Click(fourth, 0.5f));
+            string picked = fourth.text;
+            Input.mousePosition = new Vector3(Wide - 4, 4, 0);
+            yield return StartCoroutine(Wait(0.3f));
+            Check(Previewed() == picked, "what is chosen stays when the mouse is away: " + Previewed());
+            UIComponent window = GameObject.Find("CS1_Skins_Window").GetComponent<UIComponent>();
+            Vector3 stood = window.relativePosition;
+            window.relativePosition = new Vector3(1460, 80);
+            yield return StartCoroutine(Frames(3));
+            Check(Card().absolutePosition.x < window.absolutePosition.x, "it moves to the left when there is no room on the right");
+            window.relativePosition = stood;
+            yield return StartCoroutine(Frames(3));
+            Check(Card().absolutePosition.x > window.absolutePosition.x + 400, "and back to the right");
+            Controller.ResetNetwork();
+            yield return StartCoroutine(Wait(0.3f));
+            Check(Previewed() == null, "it goes away when nothing is chosen");
+
+            yield return StartCoroutine(Scrolling());
+            Check(!Button(Text.Paste).isEnabled, "there is nothing to paste yet");
+            yield return StartCoroutine(Click(Button(Text.Copy), 0.5f));
+            Check(Button(Text.Paste).isEnabled && Label(Text.CopyHelp) != null, "Copy says what to do next");
+            yield return StartCoroutine(Click(Button(Text.Paste), 0.5f));
+            Check(Controller.Pasting && Label(Text.PasteHelp) != null, "Paste waits for roads");
+            Shoot("paste");
+            yield return StartCoroutine(Click(Button(Text.Paste), 0.5f));
+            Check(!Controller.Pasting, "a second click stops it");
 
             UITextField search = FindObjectOfType<UITextField>();
             yield return StartCoroutine(Click(search, 0.3f));
             Junction();
             Check(search.hasFocus, "a click in the search field lets the player write");
-            foreach (char c in "06 nar") Type(search, c);
+            foreach (char c in "jpr 06 nar") Type(search, c);
             yield return StartCoroutine(Frames(20));
-            Check(search.text == "06 nar" && Rows() == 1, "the list shows only what matches: " + search.text + ", " + Rows());
+            Check(search.text == "jpr 06 nar" && Rows() == 1, "the list shows only what matches: " + search.text + ", " + Rows());
             Shoot("search");
             yield return StartCoroutine(Click(Button(Text.Middle), 0.5f));
-            Check(search.text == "06 nar" && Rows() == 1, "a click somewhere else keeps the search");
+            Check(search.text == "jpr 06 nar" && Rows() == 1, "a click somewhere else keeps the search");
             yield return StartCoroutine(Click(search, 0.9f));
             Type(search, '1');
             Check(Rows() == 0 || search.text == "1", "what was written is replaced: " + search.text);
             search.Cancel();
             yield return StartCoroutine(Frames(3));
-            Check(search.text == "06 nar" && Rows() == 1, "Escape puts the search back, and the list follows");
-            search.text = "06 narx";
+            Check(search.text == "jpr 06 nar" && Rows() == 1, "Escape puts the search back, and the list follows");
+            search.text = "jpr 06 narx";
             yield return StartCoroutine(Frames(3));
             Check(Rows() == 0 && Label(Text.NothingFound) != null, "a search with no result says so");
             Shoot("search nothing");
             UIButton clear = null;
             foreach (UIButton b in search.parent.GetComponentsInChildren<UIButton>()) clear = b;
             yield return StartCoroutine(Click(clear, 0.5f));
-            Check(search.text == "" && Rows() > 20, "the cross empties the search");
+            Check(search.text == "" && _panel.Listed == 2999, "the cross empties the search");
 
             yield return StartCoroutine(Click(Button(Text.Color), 0.5f));
             Check(!search.isVisible, "the search field is away where there is no list");
@@ -193,7 +225,7 @@ namespace CS1Skins
         private IEnumerator Shot(string name)
         {
             Input.mousePosition = new Vector3(Wide - 4, 4, 0);
-            yield return StartCoroutine(Frames(6));
+            yield return StartCoroutine(Wait(0.3f));
             Shoot(name);
         }
 
@@ -208,6 +240,73 @@ namespace CS1Skins
             int n = 0;
             foreach (UIButton b in FindObjectsOfType<UIButton>()) if (b.text.StartsWith("JPR")) n++;
             return n;
+        }
+
+        private IEnumerator Scrolling()
+        {
+            Check(_panel.Listed == 2999 && _panel.Drawn < 12, "only the lines in sight are made: " + _panel.Drawn + " of " + _panel.Listed);
+            UIButton second = Row("JPR 02");
+            yield return StartCoroutine(Point(second, 0.5f));
+            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+            Input.Wheel = -1f;
+            yield return null;
+            Input.Wheel = 0f;
+            yield return StartCoroutine(Frames(2));
+            Check(Row("JPR 03") != null && second != null, "one turn of the wheel leaves the lines that stay in sight alone");
+            UIScrollbar bar = FindObjectOfType<UIScrollbar>();
+            Check(bar != null && bar.isVisible && bar.value > 0, "the bar follows the wheel: " + bar.value);
+            Shoot("scrolled");
+            Vector3[] corners = bar.thumbObject.GetCorners(), ends = bar.GetCorners();
+            Input.mousePosition = _camera.WorldToScreenPoint((corners[0] + corners[2]) / 2f);
+            yield return StartCoroutine(Frames(2));
+            Input.Left = true;
+            yield return StartCoroutine(Frames(2));
+            Input.mousePosition = _camera.WorldToScreenPoint((ends[2] + ends[3]) / 2f);
+            yield return StartCoroutine(Frames(3));
+            Input.Left = false;
+            yield return StartCoroutine(Frames(3));
+            Check(Row("JPR 2999") != null && Row("JPR 02") == null, "dragging the bar to the end shows the last line");
+            Check(_panel.Drawn < 12, "and the others are gone: " + _panel.Drawn);
+            Shoot("scrolled to the end");
+            System.Reflection.MethodInfo move = typeof(Panel).GetMethod("MoveTo", BindingFlags.Instance | BindingFlags.NonPublic), fill = typeof(Panel).GetMethod("Fill", BindingFlags.Instance | BindingFlags.NonPublic);
+            watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 100; i++) move.Invoke(_panel, new object[] { i * 48f });
+            double step = watch.Elapsed.TotalMilliseconds / 100;
+            watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 10; i++) fill.Invoke(_panel, null);
+            _report += "One turn of the wheel takes " + step.ToString("0.00") + " ms, filling the list " + (watch.Elapsed.TotalMilliseconds / 10).ToString("0.00") + " ms.\n";
+            move.Invoke(_panel, new object[] { 0f });
+            yield return StartCoroutine(Frames(3));
+            Check(Row("JPR 01") != null, "the list is back at the top");
+            yield return StartCoroutine(Click(Button(Text.Color), 0.5f));
+            Check(!bar.isVisible, "no bar where everything fits");
+            yield return StartCoroutine(Click(Button(Text.Pillars), 0.5f));
+        }
+
+        private static UIButton Row(string start)
+        {
+            foreach (UIButton b in FindObjectsOfType<UIButton>()) if (b.text.StartsWith(start)) return b;
+            return null;
+        }
+
+        /// <summary>The name under the large picture, or null when there is none.</summary>
+        private static string Previewed()
+        {
+            UIComponent card = Card();
+            return card == null || !card.isVisible ? null : card.GetComponentInChildren<UILabel>().text;
+        }
+
+        private static UIComponent Card()
+        {
+            foreach (UIPanel p in Resources.FindObjectsOfTypeAll<UIPanel>()) if (p.name == "Preview") return p;
+            return null;
+        }
+
+        private IEnumerator Wait(float seconds)
+        {
+            float until = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < until) { yield return null; _panel.Tick(); }
+            yield return StartCoroutine(Frames(2));
         }
 
         private static UIButton Button(string text)
@@ -310,9 +409,9 @@ namespace CS1Skins
             _camera.Render();
             RenderTexture was = RenderTexture.active;
             RenderTexture.active = _camera.targetTexture;
-            // The window stands 80 units from the top and the left, and is 420 by 560.
+            // The window stands 80 units from the top and the left, and is 420 by 660, with the large picture beside it.
             float unit = Tall / 1080f;
-            int wide = Mathf.RoundToInt(456 * unit), high = Mathf.RoundToInt(592 * unit);
+            int wide = Mathf.RoundToInt(730 * unit), high = Mathf.RoundToInt(692 * unit);
             Texture2D t = new Texture2D(wide, high, TextureFormat.RGB24, false);
             t.ReadPixels(new Rect(Mathf.RoundToInt(64 * unit), Mathf.RoundToInt(64 * unit), wide, high), 0, 0);
             RenderTexture.active = was;

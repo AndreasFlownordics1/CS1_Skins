@@ -28,6 +28,10 @@ namespace CS1Skins
         }
 
         private static readonly Dictionary<PrefabInfo, Texture2D> Taken = new Dictionary<PrefabInfo, Texture2D>();
+        /// <summary>The large pictures beside the window. Only the last ones are kept, because each takes up to a megabyte.</summary>
+        private static readonly Dictionary<PrefabInfo, Texture2D> Large = new Dictionary<PrefabInfo, Texture2D>();
+        private static readonly Queue<PrefabInfo> Order = new Queue<PrefabInfo>();
+        private const int MostLarge = 24;
         private static Camera _camera;
 
         public static bool Known(PrefabInfo info) { return Taken.ContainsKey(info); }
@@ -43,6 +47,9 @@ namespace CS1Skins
         {
             foreach (Texture2D t in Taken.Values) if (t != null) UnityEngine.Object.Destroy(t);
             Taken.Clear();
+            foreach (Texture2D t in Large.Values) if (t != null) UnityEngine.Object.Destroy(t);
+            Large.Clear();
+            Order.Clear();
             if (_camera != null) UnityEngine.Object.Destroy(_camera.gameObject);
             _camera = null;
         }
@@ -51,9 +58,35 @@ namespace CS1Skins
         public static void Take(PrefabInfo info, int size)
         {
             Texture2D picture = null;
-            try { picture = Draw(info, Mathf.Clamp(size, 16, 256)); }
+            try { picture = Draw(info, Mathf.Clamp(size, 16, 256), Finer); }
             catch (Exception e) { Mod.Fail("No picture could be taken of " + info.name + ".", e); }
             Taken[info] = picture;
+        }
+
+        public static bool LargeKnown(PrefabInfo info) { return Large.ContainsKey(info); }
+
+        /// <summary>The large picture, or null when it has not been taken or nothing could be seen on it.</summary>
+        public static Texture2D LargeOf(PrefabInfo info)
+        {
+            Texture2D t;
+            return Large.TryGetValue(info, out t) ? t : null;
+        }
+
+        /// <summary>Takes a large picture, also of an asset that comes with a small one. Counts as the one picture of the frame.</summary>
+        public static void TakeLarge(PrefabInfo info, int size)
+        {
+            if (Large.ContainsKey(info)) return;
+            Texture2D picture = null;
+            try { picture = Draw(info, Mathf.Clamp(size, 16, 512), 2); }
+            catch (Exception e) { Mod.Fail("No large picture could be taken of " + info.name + ".", e); }
+            while (Order.Count >= MostLarge)
+            {
+                PrefabInfo oldest = Order.Dequeue();
+                if (Large[oldest] != null) UnityEngine.Object.Destroy(Large[oldest]);
+                Large.Remove(oldest);
+            }
+            Large[info] = picture;
+            Order.Enqueue(info);
         }
 
         private static List<Piece> Pieces(PrefabInfo info)
@@ -80,7 +113,7 @@ namespace CS1Skins
             if (mesh != null && material != null) all.Add(new Piece { Mesh = mesh, Material = material, Place = place, Color = color });
         }
 
-        private static Texture2D Draw(PrefabInfo info, int size)
+        private static Texture2D Draw(PrefabInfo info, int size, int finer)
         {
             List<Piece> pieces = Pieces(info);
             if (pieces.Count == 0) return null;
@@ -128,7 +161,7 @@ namespace CS1Skins
                 Graphics.DrawMesh(p.Mesh, centred * p.Place, p.Material, layer, _camera, 0, block, false, false);
             }
 
-            int large = size * Finer;
+            int large = size * finer;
             RenderTexture before = RenderTexture.active, film = RenderTexture.GetTemporary(large, large, 24, RenderTextureFormat.ARGB32);
             Texture2D raw = null;
             try
@@ -138,13 +171,14 @@ namespace CS1Skins
                 RenderTexture.active = film;
                 raw = new Texture2D(large, large, TextureFormat.ARGB32, false);
                 raw.ReadPixels(new Rect(0, 0, large, large), 0, 0);
-                Color32[] pixels = Develop(raw.GetPixels32(), size, Finer);
+                Color32[] pixels = Develop(raw.GetPixels32(), size, finer);
                 if (pixels == null) return null;
                 Texture2D t = new Texture2D(size, size, TextureFormat.ARGB32, false);
                 t.name = "CS1_Skins picture";
                 t.wrapMode = TextureWrapMode.Clamp;
                 t.SetPixels32(pixels);
-                t.Apply(false);
+                // Only the graphics card needs it from here on.
+                t.Apply(false, true);
                 return t;
             }
             finally

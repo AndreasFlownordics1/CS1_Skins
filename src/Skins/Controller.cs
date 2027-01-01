@@ -12,7 +12,10 @@ namespace CS1Skins
         public static bool Running, Waiting;
         public static Look CopySkin;
         public static ushort Hover, Chosen;
-        public static bool Pipette;
+        public static bool Pipette, Pasting;
+        /// <summary>The look that Paste gives to a road, or null when nothing is copied. An empty one is the game's own look.</summary>
+        public static List<Part> Copied;
+        private static NetInfo _copiedFrom;
         public static int Page;
         public static string Search = "";
         private static GameObject _host;
@@ -55,7 +58,9 @@ namespace CS1Skins
             Waiting = false;
             CopySkin = null;
             Hover = Chosen = 0;
-            Pipette = false;
+            Pipette = Pasting = false;
+            Copied = null;
+            _copiedFrom = null;
             if (_panel != null) { _panel.Destroy(); _panel = null; }
             _prefab = null;
             if (_button != null) { Object.Destroy(_button.gameObject); _button = null; }
@@ -101,6 +106,7 @@ namespace CS1Skins
                 if (_panel != null) _panel.Refresh();
                 return;
             }
+            if (Pasting) Paste(segment);
             Chosen = segment;
             // So that a road tool counts as a new choice afterwards, also for the same road as before.
             _prefab = null;
@@ -114,6 +120,8 @@ namespace CS1Skins
             NetInfo info = Singleton<NetManager>.instance.m_segments.m_buffer[segment].Info;
             Look look = Manager.Segment(segment);
             List<Part> parts = look != null ? Part.CopyList(look.Parts) : new List<Part>();
+            Copied = Part.CopyList(parts);
+            _copiedFrom = info;
             ushort target = Chosen;
             if (target != 0 && target != segment)
             {
@@ -126,6 +134,54 @@ namespace CS1Skins
             }
             Manager.SetActive(info, parts);
             Chosen = segment;
+        }
+
+        /// <summary>Remembers the look the panel shows. False when no road is chosen.</summary>
+        public static bool Copy()
+        {
+            NetInfo info = CurrentInfo();
+            if (info == null) return false;
+            Copied = CurrentParts();
+            _copiedFrom = info;
+            return true;
+        }
+
+        public static void StartPasting(bool on)
+        {
+            Pasting = on && Copied != null;
+            Pipette = false;
+            if (Pasting) PutRoadToolAway();
+        }
+
+        public static void StartPipette()
+        {
+            Pipette = true;
+            Pasting = false;
+            PutRoadToolAway();
+        }
+
+        /// <summary>A click with a road tool builds or upgrades, and never reaches this mod.</summary>
+        private static void PutRoadToolAway()
+        {
+            if (ToolsModifierControl.toolController != null && ToolsModifierControl.toolController.CurrentTool is NetTool) ToolsModifierControl.SetTool<DefaultTool>();
+        }
+
+        private static void Paste(ushort segment)
+        {
+            if (Copied == null || !NetManager.exists) return;
+            NetInfo there = Singleton<NetManager>.instance.m_segments.m_buffer[segment].Info;
+            Look look = Manager.Segment(segment);
+            Manager.ApplyToSegment(segment, Pasted(Copied, look != null ? look.Parts : null, Kinds.SameFamily(there, _copiedFrom)));
+        }
+
+        /// <summary>What other mods have stored in a look is about one kind of road, so another kind keeps its own.</summary>
+        public static List<Part> Pasted(List<Part> copied, List<Part> own, bool sameRoad)
+        {
+            List<Part> parts = Part.CopyList(copied);
+            if (sameRoad) return parts;
+            parts.RemoveAll(delegate(Part p) { return p.Kind == PartKind.Custom; });
+            if (own != null) foreach (Part p in own) if (p.Kind == PartKind.Custom) parts.Add(p.Copy());
+            return parts;
         }
 
         public static void Apply(List<Part> parts)
@@ -342,7 +398,9 @@ namespace CS1Skins
             {
                 NetInfo prefab = net.m_prefab;
                 ushort upgrade = net.m_mode == NetTool.Mode.Upgrade ? UpgradeSegment(net) : (ushort)0;
-                bool changed = prefab != _prefab || (upgrade != 0 && Chosen != upgrade);
+                bool stopped = Pasting || Pipette;
+                Pasting = Pipette = false;
+                bool changed = stopped || prefab != _prefab || (upgrade != 0 && Chosen != upgrade);
                 // The panel is about the road in the tool now, and no longer about the segment that was clicked.
                 if (prefab != _prefab) Chosen = 0;
                 _prefab = prefab;

@@ -27,6 +27,7 @@ Turn Network Skins or Network Skins Continued off, turn this one on, and load yo
 [*]Click a stretch of road in the city and choose something in the panel. That stretch changes at once.
 [*]Or take a road from the game's own toolbar first and choose its look. What you build or upgrade with it gets that look.
 [*]Click Pipette and then a stretch of road to copy its look.
+[*]To give many roads the same look, click a road that has it and then Copy. Click Paste, and then every road that should have it. Click Paste again to stop.
 [*]Default takes back one choice. Reset takes back all of them.
 [/list]
 The top of the panel says which road you are changing.
@@ -40,7 +41,7 @@ The top of the panel says which road you are changing.
 [*]Lay pavement, gravel or dirt beside the road, or nothing.
 [*]Give the road a color. Pick one of six, or mix your own with the sliders.
 [*]Hide markings at intersections, arrows, signs, decoration, stops, traffic lights and level crossings. Only the look changes. The traffic does as before.
-[*]Search in the lists. Each line shows a picture of the asset, also when the asset comes without one. A right click keeps a name at the top, and Shift and a right click hides it until you search for it.
+[*]Search in the lists. Each line shows a picture of the asset, also when the asset comes without one. Point at a line to see the asset large beside the window. A right click keeps a name at the top, and Shift and a right click hides it until you search for it.
 [/list]
 
 [h1]Good to know[/h1]
@@ -50,7 +51,6 @@ The top of the panel says which road you are changing.
 [*]A look you choose for a road also counts for its slope, its elevated piece, its bridge and its tunnel.
 [*]The mod remembers the last look you chose for each kind of road, and new pieces of that road get it. Click Reset to build with the game's own look again.
 [*]You can upgrade a road to the kind it already is. It gets the new look and is not built again, so rules from TM:PE stay.
-[*]A list shows at most 80 names at a time. Search to find the others.
 [*]When an asset that a look uses is not on your computer, a list says which one as the city opens.
 [*]While Network Skins is on, this mod waits, and a line at the top of the screen says so.
 [*]Adaptive Networks works beside this mod, but its own page in the panel of Network Skins is not here. What it stored in the looks of your city is kept.

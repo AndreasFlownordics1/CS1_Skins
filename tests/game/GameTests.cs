@@ -41,6 +41,7 @@ internal static class GameTests
             Check(mod.GetType("CS1Skins.Patches").GetMethod("BeforeUpgradeLook") != null, "a road of the same kind can take a new look");
             Check(mod.GetType("CS1Skins.Manager").GetMethod("LookDiffers") != null, "a new look can be told from the look a segment already has");
             Check(mod.GetType("CS1Skins.Controller").GetMethod("CopyFrom") != null, "the pipette can copy a look");
+            Pasting();
             Check(mod.GetType("CS1Skins.Draw").GetMethod("NodeMeshOf") == null, "the surface of a junction is never taken away");
             Check(mod.GetType("CS1Skins.Manager").GetMethod("SaveActive") != null, "the last choice can be saved");
             Check(typeof(NetTool).GetMethod("CreateNode", BindingFlags.Static | BindingFlags.Public, null, new Type[] { typeof(NetInfo), typeof(NetTool.ControlPoint), typeof(NetTool.ControlPoint), typeof(NetTool.ControlPoint), typeof(FastList<NetTool.NodePosition>), typeof(int), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(ushort), typeof(ushort).MakeByRefType(), typeof(ushort).MakeByRefType(), typeof(ushort).MakeByRefType(), typeof(int).MakeByRefType(), typeof(int).MakeByRefType() }, null) != null, "the game still asks CreateNode before an upgrade");
@@ -78,6 +79,19 @@ internal static class GameTests
         }
         Console.WriteLine(_passed + " game checks passed, " + _failed + " failed.");
         return _failed == 0 ? 0 : 1;
+    }
+
+    private static void Pasting()
+    {
+        List<Part> copied = new List<Part>(), own = new List<Part>();
+        copied.Add(Part.LightOf("Lamp", 30f));
+        copied.Add(new Part { Kind = PartKind.Custom, Custom = "theirs" });
+        own.Add(Part.PillarOf(0, "Old"));
+        own.Add(new Part { Kind = PartKind.Custom, Custom = "mine" });
+        Check(Part.SameList(Controller.Pasted(copied, own, true), copied), "the same kind of road gets the whole look");
+        List<Part> other = Controller.Pasted(copied, own, false);
+        Check(other.Count == 2 && other[0].Name == "Lamp" && other[1].Custom == "mine" && copied[1].Custom == "theirs", "another kind of road keeps what other mods stored in its own look");
+        Check(Controller.Pasted(new List<Part>(), null, false).Count == 0, "the game's own look can be pasted too");
     }
 
     private static void Roundtrip()
@@ -124,6 +138,11 @@ internal static class GameTests
         Check(parts[4].Number == 1 && parts[4].Name == null && parts[5].Name == "Old Wire", "its removed pillar and its wires are there");
         Check(parts[6].Flags[0] && !parts[6].Flags[1] && parts[6].Flags[6] && parts[7].Custom == "<data />", "its hidden markings and what other mods stored are there");
         Check(city.Segments.Length == 36864 && city.Segments[36863] == 1 && city.Nodes[32767] == 1, "the last segment and node keep their look");
+        Check(Record.Trim(new ushort[65536], Record.SegmentCount).Length == 36864, "a longer list without looks beyond the game's own is written as long as the game's");
+        ushort[] more = new ushort[65536]; more[65000] = 7;
+        CityRecord big = new CityRecord(); big.Segments = Record.Trim(more, Record.SegmentCount); big.Nodes = new ushort[Record.NodeCount];
+        big = Record.Read(Record.Write(big));
+        Check(!big.Failed && big.Segments.Length == 65001 && big.Segments[65000] == 7, "a look on a road beyond the game's own list comes back");
         byte[] ours = Record.Write(city);
         Check(NameIn(ours) == "NetworkSkins.Skins.Serialization.NetworkSkinDataContainer, NetworkSkins, Version=1.3.9594.36333, Culture=neutral, PublicKeyToken=null", "a city saved here has the class name Network Skins looks for");
         Check(Same(Record.Read(ours), city), "and it can be read again");

@@ -39,7 +39,11 @@ namespace CS1Skins
     /// <summary>One chosen road that keeps what the panel puts on it.</summary>
     public static class Controller
     {
-        public static bool Pipette;
+        public static bool Pipette, Pasting;
+        public static List<Part> Copied;
+        public static bool Copy() { Copied = CurrentParts(); return true; }
+        public static void StartPasting(bool on) { Pasting = on; Pipette = false; }
+        public static void StartPipette() { Pipette = true; Pasting = false; }
         public static ushort Chosen = 1;
         public static string Search = "";
         public static Panel Panel;
@@ -80,7 +84,7 @@ namespace CS1Skins
         {
             if (All.Count == 0)
                 if (Real) All.AddRange(Read<BuildingInfo>("Building", null));
-                else for (int i = 1; i < 30; i++) All.Add(new BuildingInfo { name = "JPR " + i.ToString("00") + (i % 2 == 0 ? " Narrow Two-Way Edge Lines 6m Columns" : " One-Way 4m Pier") });
+                else for (int i = 1; i < 3000; i++) All.Add(new BuildingInfo { name = "JPR " + i.ToString(i < 100 ? "00" : "0000") + (i % 2 == 0 ? " Narrow Two-Way Edge Lines 6m Columns" : " One-Way 4m Pier") });
             return All;
         }
         public static List<PropInfo> Lights() { return Read<PropInfo>("Prop", false); }
@@ -132,6 +136,11 @@ namespace CS1Skins
         public static bool Known(PrefabInfo info) { return Taken.ContainsKey(info); }
         public static Texture2D Of(PrefabInfo info) { return Taken[info]; }
         public static void Take(PrefabInfo info, int size) { Taken[info] = Texture2D.whiteTexture; }
+        private static readonly Dictionary<PrefabInfo, Texture2D> Large = new Dictionary<PrefabInfo, Texture2D>();
+        public static bool LargeKnown(PrefabInfo info) { return Large.ContainsKey(info); }
+        public static Texture2D LargeOf(PrefabInfo info) { return Large[info]; }
+        // Without the game there is no model, and then the panel shows the small picture that comes with the asset.
+        public static void TakeLarge(PrefabInfo info, int size) { Large[info] = Lists.Real ? null : Texture2D.whiteTexture; }
     }
 }
 

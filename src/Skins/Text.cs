@@ -14,6 +14,8 @@ namespace CS1Skins
         public const string Color = "Color";
         public const string Decor = "Decor";
         public const string Close = "Close";
+        public const string Copy = "Copy";
+        public const string Paste = "Paste";
         public const string Pipette = "Pipette";
         public const string Reset = "Reset";
         public const string None = "None";
@@ -42,6 +44,8 @@ namespace CS1Skins
         public const string PickSegment = "Choose a road tool, or click a segment";
         public const string ApplyByRoad = "Upgrade or build to apply";
         public const string PipetteHelp = "Click a segment to copy its look";
+        public const string CopyHelp = "Copied. Click Paste, and then the roads to give it to";
+        public const string PasteHelp = "Click the roads to give the look to. Paste again to stop";
         public const string KeptHelp = "Right click keeps a name. Shift and right click hides it";
         public const string AllLanes = "All";
         public const string HideMarks = "Hide intersection markings";

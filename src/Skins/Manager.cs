@@ -21,8 +21,8 @@ namespace CS1Skins
         public static void Open()
         {
             Close();
-            SegmentLooks = new Look[Record.SegmentCount];
-            NodeLooks = new Look[Record.NodeCount];
+            SegmentLooks = new Look[NetManager.instance.m_segments.m_buffer.Length];
+            NodeLooks = new Look[NetManager.instance.m_nodes.m_buffer.Length];
             Ready = true;
             CanWrite = false;
         }
@@ -73,10 +73,10 @@ namespace CS1Skins
 
         public static byte[] Save()
         {
-            if (!CanWrite) return null;
+            if (!CanWrite || SegmentLooks == null || NodeLooks == null) return null;
             CityRecord city = new CityRecord();
-            city.Segments = new ushort[Record.SegmentCount];
-            city.Nodes = new ushort[Record.NodeCount];
+            city.Segments = new ushort[SegmentLooks.Length];
+            city.Nodes = new ushort[NodeLooks.Length];
             Dictionary<Look, ushort> index = new Dictionary<Look, ushort>();
             for (int i = 0; i < Applied.Count; i++)
             {
@@ -90,6 +90,8 @@ namespace CS1Skins
             if (NodeLooks != null)
                 for (int i = 0; i < NodeLooks.Length && i < city.Nodes.Length; i++)
                     if (NodeLooks[i] != null && index.ContainsKey(NodeLooks[i])) city.Nodes[i] = index[NodeLooks[i]];
+            city.Segments = Record.Trim(city.Segments, Record.SegmentCount);
+            city.Nodes = Record.Trim(city.Nodes, Record.NodeCount);
             if (!BackedUp && Backup != null)
             {
                 try

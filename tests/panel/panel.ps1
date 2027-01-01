@@ -26,7 +26,7 @@ if (-not $made -or $made.LastWriteTime -lt (Get-Item $managed).LastWriteTime -or
     $assembly.Write($copy)
 }
 $dll = "$root\bin\panel-parts\PanelTest.dll"
-$mod = 'Panel', 'UiKit', 'Mixer', 'Text', 'Store', 'Keep', 'Marks' | ForEach-Object { "$root\src\Skins\$_.cs" }
+$mod = 'Panel', 'Preview', 'UiKit', 'Mixer', 'Text', 'Store', 'Keep', 'Marks' | ForEach-Object { "$root\src\Skins\$_.cs" }
 $editor = "$(Split-Path $Unity)\Data\Managed"
 & "$env:WINDIR\Microsoft.NET\Framework64\v3.5\csc.exe" /nologo /target:library /optimize+ "/out:$dll" "/reference:$editor\UnityEngine.dll" "/reference:$editor\UnityEditor.dll" "/reference:$copy" "$PSScriptRoot\*.cs" $mod
 if ($LASTEXITCODE -ne 0) { throw 'The panel test did not build.' }
