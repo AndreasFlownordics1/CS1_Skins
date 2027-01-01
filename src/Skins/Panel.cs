@@ -35,6 +35,7 @@ namespace CS1Skins
         private readonly UILabel _title, _help, _distanceName, _distanceValue;
         private readonly UITextField _search;
         private readonly UIPanel _list;
+        private readonly Mixer _mixer;
         private readonly UIButton[] _tabs = new UIButton[7];
         private readonly UIButton _pipette, _less, _more;
         private readonly UISlider _distance;
@@ -44,7 +45,7 @@ namespace CS1Skins
         private int _treeSide;
         private bool _treeAll;
         private int _pillarType;
-        private bool _filling, _settingDistance;
+        private bool _found, _filling, _settingDistance;
         private float _scroll, _content, _listHigh = 360;
         private const int Shown = 80;
         private const float RowHigh = 44, PictureSize = 40;
@@ -78,10 +79,11 @@ namespace CS1Skins
                 _tabs[i] = _kit.Button(_root, _pages[i], 11, Pad + i * 54, 40, 52, 22, delegate { _page = page; _scroll = 0; Refresh(); });
             }
             _help = _kit.Label(_root, Text.PickSegment, 12, false, UiKit.Soft, Pad, 68, Width - 2 * Pad, 20, UIHorizontalAlignment.Left);
-            _search = UiKit.Add<UITextField>(_root);
-            _kit.Put(_search, Pad, 92, Width - 2 * Pad, 22);
-            _search.text = "";
-            _search.eventTextChanged += delegate { Controller.Search = _search.text; Fill(); };
+            _mixer = new Mixer(_kit);
+            Controller.Search = "";
+            _search = _kit.Field(_root, Text.Search, 12, Pad, 90, Width - 2 * Pad, 24);
+            _search.eventTextChanged += delegate { Search(); };
+            _search.eventTextCancelled += delegate { Search(); };
             _distanceName = _kit.Label(_root, Text.Distance, 12, false, UiKit.Soft, Pad, 118, 80, 18, UIHorizontalAlignment.Left);
             _distanceValue = _kit.Label(_root, "", 12, false, UiKit.Light, Width - Pad - 40, 118, 40, 18, UIHorizontalAlignment.Right);
             _less = _kit.IconButton(_root, UiKit.Less, Pad, 136, delegate { NudgeDistance(-1); });
@@ -119,6 +121,7 @@ namespace CS1Skins
 
         public void Show(bool on)
         {
+            if (!on && _search.hasFocus) _search.Unfocus();
             _root.isVisible = on;
             if (on) Refresh();
         }
@@ -150,6 +153,9 @@ namespace CS1Skins
                 PlaceList();
                 ClearList();
                 float y = 0;
+                _found = false;
+                // Only the lists of assets can be searched.
+                _search.parent.isVisible = _page < 4;
                 if (_page == 0) y = FillPillars(y);
                 else if (_page == 1) y = FillLights(y);
                 else if (_page == 2) y = FillTrees(y);
@@ -157,6 +163,7 @@ namespace CS1Skins
                 else if (_page == 4) y = FillGround(y);
                 else if (_page == 5) y = FillColor(y);
                 else y = FillDecor(y);
+                if (_page < 4 && Searching() && !_found) _kit.Label(_list, Text.NothingFound, 12, false, UiKit.Soft, 4, y + 6, Width - 2 * Pad - 8, 20, UIHorizontalAlignment.Left);
                 _content = y;
                 float most = Mathf.Max(0, _content - _listHigh);
                 if (_scroll > most) _scroll = most;
@@ -325,19 +332,33 @@ namespace CS1Skins
         private float FillColor(float y)
         {
             Color32[] colors = { new Color32(255, 255, 255, 255), new Color32(180, 180, 180, 255), new Color32(80, 80, 80, 255), new Color32(160, 40, 40, 255), new Color32(40, 80, 160, 255), new Color32(40, 120, 60, 255) };
+            string[] names = { Text.White, Text.LightGrey, Text.DarkGrey, Text.Red, Text.Blue, Text.Green };
+            Part now = Controller.CurrentParts().Find(delegate(Part p) { return p.Kind == PartKind.Color; });
+            bool quick = false;
+            if (now != null) _mixer.Set(new Color32(now.R, now.G, now.B, 255));
             for (int i = 0; i < colors.Length; i++)
             {
                 Color32 c = colors[i];
-                UIButton b = _kit.Button(_list, "", 12, i * 36, y, 32, 32, delegate
-                {
-                    List<Part> parts = Controller.CurrentParts();
-                    for (int p = parts.Count - 1; p >= 0; p--) if (parts[p].Kind == PartKind.Color) parts.RemoveAt(p);
-                    parts.Add(Part.ColorOf(c.r, c.g, c.b, c.a));
-                    Controller.Apply(parts);
-                });
-                b.color = c;
+                UIButton b = _kit.Button(_list, names[i], 12, 0, y, Width - 2 * Pad - 8, 32, delegate { ApplyColor(c); });
+                b.textHorizontalAlignment = UIHorizontalAlignment.Left;
+                _kit.Inset(b, 48, 4);
+                // The button itself has no background until it is pointed at, so the color needs a shape of its own.
+                _kit.Shape(b, UiKit.Box, UiKit.Faint, 4, 4, 36, 24);
+                _kit.Shape(b, UiKit.Box, c, 5, 5, 34, 22);
+                bool chosen = now != null && now.R == c.r && now.G == c.g && now.B == c.b;
+                quick |= chosen;
+                UiKit.Choose(b, chosen);
+                y += 34;
             }
-            return y + 40;
+            return _mixer.Build(_list, y + 6, Width - 2 * Pad - 8, now != null && !quick, delegate { ApplyColor(_mixer.Color); });
+        }
+
+        private static void ApplyColor(Color32 c)
+        {
+            List<Part> parts = Controller.CurrentParts();
+            for (int p = parts.Count - 1; p >= 0; p--) if (parts[p].Kind == PartKind.Color) parts.RemoveAt(p);
+            parts.Add(Part.ColorOf(c.r, c.g, c.b, c.a));
+            Controller.Apply(parts);
         }
 
         private float FillDecor(float y)
@@ -367,6 +388,7 @@ namespace CS1Skins
         {
             const float high = RowHigh, picture = PictureSize - 4;
             string shown = title;
+            _found = true;
             if (info != null && Keep.IsFavourite(kind, info.name)) shown = "* " + title;
             else if (info != null && Keep.IsHidden(kind, info.name)) shown = "- " + title;
             bool[] held = new bool[1];
@@ -418,7 +440,9 @@ namespace CS1Skins
             else if (_page == 1) Controller.Default(PartKind.Light, 0);
             else if (_page == 2) DefaultTrees();
             else if (_page == 3) Controller.Default(PartKind.Catenary, 0);
-            else Controller.ResetNetwork();
+            else if (_page == 4) Controller.Default(PartKind.Surface, 0);
+            else if (_page == 5) Controller.Default(PartKind.Color, 0);
+            else Controller.Default(PartKind.Decor, 0);
         }
 
         private string ChosenName(byte kind, int number)
@@ -549,6 +573,13 @@ namespace CS1Skins
         {
             if (!_treeAll) { Controller.Default(PartKind.Tree, _treeSide); return; }
             for (int side = 0; side < 3; side++) Controller.Default(PartKind.Tree, side);
+        }
+
+        private void Search()
+        {
+            Controller.Search = _search.text.Trim();
+            _scroll = 0;
+            Fill();
         }
 
         private bool Searching()

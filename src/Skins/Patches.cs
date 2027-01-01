@@ -13,6 +13,8 @@ namespace CS1Skins
     public static class Patches
     {
         public const string Id = "CS1_Skins";
+        /// <summary>The game paints each stretch from a map of colors that it fills with GetColor. These are the ones that read the color of the road type there.</summary>
+        public static readonly Type[] Colored = { typeof(NetAI), typeof(RoadBaseAI), typeof(TrainTrackBaseAI), typeof(MetroTrackBaseAI), typeof(PedestrianBridgeAI), typeof(PedestrianTunnelAI), typeof(PedestrianWayAI), typeof(RunwayAI), typeof(TaxiwayAI) };
         private static object _harmony;
 
         public static void Install()
@@ -46,6 +48,11 @@ namespace CS1Skins
             Bind(h, typeof(PedestrianBridgeAI), "GetNodeBuilding", null, "BeforePillars", "AfterPillarsFinal", true);
             Bind(h, typeof(MonorailTrackAI), "GetNodeBuilding", null, "BeforePillars", "AfterPillarsFinal", true);
             Bind(h, typeof(MetroTrackBridgeAI), "GetNodeBuilding", null, "BeforePillars", "AfterPillarsFinal", true);
+            foreach (Type ai in Colored)
+            {
+                Bind(h, ai, "GetColor", new Type[] { typeof(ushort), typeof(NetSegment).MakeByRefType(), typeof(InfoManager.InfoMode), typeof(InfoManager.SubInfoMode) }, "BeforeSegmentId", "AfterDrawFinal", true);
+                Bind(h, ai, "GetColor", new Type[] { typeof(ushort), typeof(NetNode).MakeByRefType(), typeof(InfoManager.InfoMode), typeof(InfoManager.SubInfoMode) }, "BeforeNodeId", "AfterDrawFinal", true);
+            }
             BindCreate(h);
             Bind(h, typeof(NetManager), "ReleaseSegment", new Type[] { typeof(ushort), typeof(bool) }, "BeforeReleaseSegment", null, false);
             Bind(h, typeof(NetManager), "ReleaseNode", null, "BeforeReleaseNode", null, false);
@@ -58,6 +65,7 @@ namespace CS1Skins
             if (_harmony == null) return;
             ((Harmony)_harmony).UnpatchAll(Id);
             _harmony = null;
+            Manager.RefreshColors();
         }
 
         public static void BeforeSegmentDraw(ushort segmentID, NetInfo info, out Draw.Swap __state)

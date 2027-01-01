@@ -333,6 +333,46 @@ namespace CS1Skins
             return b;
         }
 
+        /// <summary>A field to write in, with a frame that shows where it is.</summary>
+        /// <param name="hint">Shown while the field is empty.</param>
+        public UITextField Field(UIComponent parent, string hint, float size, float x, float y, float w, float h)
+        {
+            UIPanel room = Area(parent, x, y, w, h);
+            UISlicedSprite frame = Shape(room, Thin, Line, 0, 0, w, h);
+            UITextField f = Add<UITextField>(room);
+            f.atlas = Atlas;
+            f.font = _regular;
+            f.textScale = Letters(size);
+            f.textColor = Light;
+            f.disabledTextColor = Faint;
+            f.normalBgSprite = f.hoveredBgSprite = f.focusedBgSprite = f.disabledBgSprite = "";
+            f.horizontalAlignment = UIHorizontalAlignment.Left;
+            f.builtinKeyNavigation = true;
+            f.isInteractive = true;
+            f.readOnly = false;
+            // Otherwise the game puts the old text back when the player clicks somewhere else.
+            f.submitOnFocusLost = true;
+            f.selectOnFocus = true;
+            f.selectionSprite = Bar;
+            f.selectionBackgroundColor = new Color32(217, 183, 124, 90);
+            f.cursorWidth = Mathf.Max(1, Mathf.RoundToInt(Scale));
+            f.cursorBlinkTime = 0.45f;
+            f.maxLength = 60;
+            Put(f, 0, 0, w - IconSize - 2, h);
+            // The game writes from the top of the field, and has no way to center the text.
+            int above = Mathf.RoundToInt((h - size * 1.36f) / 2f * Scale);
+            f.padding = new RectOffset(Mathf.RoundToInt(8f * Scale), Mathf.RoundToInt(6f * Scale), above + 2 * TextDrop, Mathf.Max(0, above - 2 * TextDrop));
+            UILabel empty = Label(room, hint, size, false, Faint, 8, h / 2 - size, w - 14, 2 * size, UIHorizontalAlignment.Left);
+            UIButton clear = IconButton(room, Close, w - IconSize - 1, (h - IconSize) / 2f, delegate { f.text = ""; });
+            clear.isVisible = false;
+            f.eventEnterFocus += delegate { frame.color = Accent; empty.isVisible = false; };
+            f.eventLeaveFocus += delegate { frame.color = Line; empty.isVisible = f.text.Length == 0; };
+            f.eventTextChanged += delegate { empty.isVisible = f.text.Length == 0 && !f.hasFocus; clear.isVisible = f.text.Length > 0; };
+            // Escape puts the old text back too, and the game does not say that the text has changed.
+            f.eventTextCancelled += delegate { clear.isVisible = f.text.Length > 0; };
+            return f;
+        }
+
         public void Style(UIButton b, string text, float size)
         {
             b.atlas = Atlas;

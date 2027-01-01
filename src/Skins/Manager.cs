@@ -138,6 +138,7 @@ namespace CS1Skins
             NodeLooks[id] = look;
             Drop(old);
             Compat.Applied(id, false);
+            if (NetManager.exists) Singleton<NetManager>.instance.UpdateNodeColors(id);
         }
 
         public static void ReleaseSegment(ushort id)
@@ -413,6 +414,16 @@ namespace CS1Skins
                     Applied.Add(made[i]);
                 }
                 else if (made[i] != null && made[i].UseCount == 0) made[i].Destroy();
+            RefreshColors();
+        }
+
+        /// <summary>Lets the game fill its map of colors again. It does so in the next frames.</summary>
+        public static void RefreshColors()
+        {
+            if (!NetManager.exists) return;
+            NetManager net = Singleton<NetManager>.instance;
+            net.UpdateSegmentColors();
+            net.UpdateNodeColors();
         }
 
         private static void Add(Look look)
@@ -439,6 +450,7 @@ namespace CS1Skins
             NetManager net = Singleton<NetManager>.instance;
             net.UpdateSegment(id);
             net.UpdateSegmentRenderer(id, true);
+            net.UpdateSegmentColors(id);
             ushort start = net.m_segments.m_buffer[id].m_startNode;
             ushort end = net.m_segments.m_buffer[id].m_endNode;
             if (start != 0) { net.UpdateNode(start); net.UpdateNodeRenderer(start, true); }

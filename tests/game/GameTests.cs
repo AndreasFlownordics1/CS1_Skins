@@ -51,7 +51,8 @@ internal static class GameTests
             Check(typeof(NetManager).GetField("m_segments") != null, "the game still has the segment list");
             Check(NetManager.MAX_SEGMENT_COUNT == 36864, "the game's own segment limit is still 36864");
             Check(NetManager.MAX_NODE_COUNT == 32768, "the game's own node limit is still 32768");
-            PictureChecks();
+        PictureChecks();
+        ColorChecks();
             DrawChecks();
         }
         if (File.Exists(names))
@@ -121,6 +122,32 @@ internal static class GameTests
         Check(small[3].r == back.r && small[3].g == back.g && small[3].b == back.b, "the backdrop keeps its color");
         for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) raw[y * 6 + x] = new Color32(200, 200, 200, 255);
         Check(Pictures.Develop(raw, 2, 3)[0].r == 200, "a bright pillar is left as it is");
+    }
+
+    /// <summary>A kind of road whose color is read in a place the mod does not know would keep its old color.</summary>
+    private static void ColorChecks()
+    {
+        int reads = 0;
+        foreach (Type t in typeof(NetAI).Assembly.GetTypes())
+        {
+            if (!typeof(NetAI).IsAssignableFrom(t)) continue;
+            foreach (MethodInfo m in t.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            {
+                if (m.Name != "GetColor" || m.GetMethodBody() == null) continue;
+                byte[] il = m.GetMethodBody().GetILAsByteArray();
+                bool found = false;
+                for (int i = 0; i + 4 < il.Length && !found; i++)
+                {
+                    if (il[i] != 0x7B || il[i + 4] != 0x04) continue;
+                    try { FieldInfo f = m.Module.ResolveField(BitConverter.ToInt32(il, i + 1)); found = f.DeclaringType == typeof(NetInfo) && f.Name == "m_color"; }
+                    catch (ArgumentException) { }
+                }
+                if (!found) continue;
+                reads++;
+                Check(Array.IndexOf(Patches.Colored, t) >= 0, "the color of a skin is used in " + t.Name + ".GetColor");
+            }
+        }
+        Check(reads == 2 * Patches.Colored.Length, "every kind of road in the list reads its color for segments and nodes");
     }
 
     private static void DrawChecks()

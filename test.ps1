@@ -11,6 +11,7 @@ if ($controller -match 'CurrentTool = _tool') { throw 'Skins still takes the roa
 if ($controller -notmatch 'SetActive') { throw 'A chosen look is not kept for the next upgrade or new segment.' }
 if ($panel -notmatch 'eventMouseWheel') { throw 'The list in the panel cannot be scrolled.' }
 if ($panel -notmatch 'm_Thumbnail') { throw 'The list does not show the picture that comes with the asset.' }
+if ($panel -notmatch '_kit\.Field\(_root, Text\.Search') { throw 'The search field has no look of its own, so the player cannot see it.' }
 if ($panel -notmatch 'UISlider') { throw 'The panel cannot set the distance of lights and trees.' }
 if ($controller -notmatch 'SetDistance') { throw 'A chosen distance is not kept on the skin.' }
 if ($panel -notmatch 'Distance\(PartKind\.Tree') { throw 'A new tree still forgets the distance that was set.' }

@@ -16,7 +16,7 @@ Network Skins is a good mod, and Network Skins Continued keeps it going. This on
 [*]If the looks in a city cannot be read, this mod leaves them alone and says so. It does not save over them.
 [*]You can hide the markings at intersections without another mod. The old one only offers that when a mod that hides crosswalks is on too.
 [/list]
-The old one is still the better choice if you want to pick any color and save your own, use the map editor, or have the panel in another language than English. This one has six colors, works in cities, and is in English.
+The old one is still the better choice if you want to save colors of your own, use the map editor, or have the panel in another language than English. This one works in cities and is in English.
 
 [h1]Do you come from Network Skins?[/h1]
 Turn Network Skins or Network Skins Continued off, turn this one on, and load your city from the main menu. The looks in the city are there. They are saved in the same form, so Network Skins Continued can still read them. The first time you save, use a new name, so that you also have the city as it was.
@@ -38,7 +38,7 @@ The top of the panel says which road you are changing.
 [*]Choose other trees for the left side, the middle and the right side, or for all three at once. They have a distance too.
 [*]Change the masts and wires over a track, or take them away.
 [*]Lay pavement, gravel or dirt beside the road, or nothing.
-[*]Give the road one of six colors.
+[*]Give the road a color. Pick one of six, or mix your own with the sliders.
 [*]Hide markings at intersections, arrows, signs, decoration, stops, traffic lights and level crossings. Only the look changes. The traffic does as before.
 [*]Search in the lists. Each line shows a picture of the asset, also when the asset comes without one. A right click keeps a name at the top, and Shift and a right click hides it until you search for it.
 [/list]
