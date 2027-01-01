@@ -66,6 +66,7 @@ namespace CS1Skins
             Patches.Remove();
             Manager.Close();
             Lists.Forget();
+            Pictures.Forget();
         }
 
         public static void Toggle()
@@ -373,6 +374,7 @@ namespace CS1Skins
                 TickButton();
                 if (_wait != null) UiKit.Settle(_wait);
                 Watch();
+                if (_panel != null) _panel.Tick();
             }
         }
     }

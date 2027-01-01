@@ -40,7 +40,7 @@ The top of the panel says which road you are changing.
 [*]Lay pavement, gravel or dirt beside the road, or nothing.
 [*]Give the road one of six colors.
 [*]Hide markings at intersections, arrows, signs, decoration, stops, traffic lights and level crossings. Only the look changes. The traffic does as before.
-[*]Search in the lists. Each line shows the picture that comes with the asset. A right click keeps a name at the top, and Shift and a right click hides it until you search for it.
+[*]Search in the lists. Each line shows a picture of the asset, also when the asset comes without one. A right click keeps a name at the top, and Shift and a right click hides it until you search for it.
 [/list]
 
 [h1]Good to know[/h1]

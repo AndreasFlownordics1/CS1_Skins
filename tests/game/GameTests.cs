@@ -51,6 +51,7 @@ internal static class GameTests
             Check(typeof(NetManager).GetField("m_segments") != null, "the game still has the segment list");
             Check(NetManager.MAX_SEGMENT_COUNT == 36864, "the game's own segment limit is still 36864");
             Check(NetManager.MAX_NODE_COUNT == 32768, "the game's own node limit is still 32768");
+            PictureChecks();
             DrawChecks();
         }
         if (File.Exists(names))
@@ -108,6 +109,20 @@ internal static class GameTests
     }
 
     /// <summary>The draw must not leave a road type without lanes, even when RenderSegments ends in the middle.</summary>
+    private static void PictureChecks()
+    {
+        Color32 back = Pictures.Backdrop;
+        Color32[] raw = new Color32[36];
+        for (int i = 0; i < raw.Length; i++) raw[i] = back;
+        Check(Pictures.Develop(raw, 2, 3) == null, "an empty picture is not shown");
+        for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) raw[y * 6 + x] = new Color32(40, 40, 40, 0);
+        Color32[] small = Pictures.Develop(raw, 2, 3);
+        Check(small.Length == 4 && small[0].r > 110 && small[0].a == 255, "a dark pillar is made bright and can be seen");
+        Check(small[3].r == back.r && small[3].g == back.g && small[3].b == back.b, "the backdrop keeps its color");
+        for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) raw[y * 6 + x] = new Color32(200, 200, 200, 255);
+        Check(Pictures.Develop(raw, 2, 3)[0].r == 200, "a bright pillar is left as it is");
+    }
+
     private static void DrawChecks()
     {
         NetInfo info = Road();

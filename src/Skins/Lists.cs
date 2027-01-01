@@ -107,7 +107,10 @@ namespace CS1Skins
             if (info == null) return "";
             string title = info.GetUncheckedLocalizedTitle();
             int dot = title.IndexOf('.');
-            return dot < 0 ? title : title.Substring(dot + 1);
+            if (dot >= 0) title = title.Substring(dot + 1);
+            // The ending of the file name says nothing to the player and takes room.
+            if (title.EndsWith("Data")) title = title.Substring(0, title.Length - 4).TrimEnd(' ', '_');
+            return title.Length == 0 ? info.name : title;
         }
 
         private static void Add(HashSet<BuildingInfo> set, BuildingInfo building)

@@ -47,7 +47,16 @@ namespace CS1Skins
         private bool _filling, _settingDistance;
         private float _scroll, _content, _listHigh = 360;
         private const int Shown = 80;
+        private const float RowHigh = 44, PictureSize = 40;
+        private readonly List<Waiting> _waiting = new List<Waiting>();
         private const float DistanceMin = 2f, DistanceMax = 100f;
+
+        /// <summary>A place in the list where a picture is still to be taken.</summary>
+        private class Waiting
+        {
+            public UIButton Row;
+            public PrefabInfo Info;
+        }
 
         public bool Visible { get { return _root.isVisible; } }
 
@@ -157,6 +166,40 @@ namespace CS1Skins
             finally { _filling = false; }
         }
 
+        /// <summary>Takes one missing picture in each frame, and only of what the player can see in the list.</summary>
+        public void Tick()
+        {
+            if (!Visible) return;
+            for (int i = 0; i < _waiting.Count; i++)
+            {
+                UIButton row = _waiting[i].Row;
+                float top = row.relativePosition.y;
+                if (top + row.height < 0 || top > _list.height) continue;
+                PrefabInfo info = _waiting[i].Info;
+                _waiting.RemoveAt(i);
+                if (!Pictures.Known(info)) Pictures.Take(info, Mathf.RoundToInt((PictureSize - 2) * _kit.Scale));
+                ShowTaken(row, info);
+                return;
+            }
+        }
+
+        private void ShowTaken(UIButton row, PrefabInfo info)
+        {
+            Texture2D picture = Pictures.Of(info);
+            if (picture == null) return;
+            Backdrop(row);
+            UITextureSprite sprite = UiKit.Add<UITextureSprite>(row);
+            sprite.texture = picture;
+            sprite.isInteractive = false;
+            _kit.Put(sprite, 3, (RowHigh - PictureSize) / 2f + 1, PictureSize - 2, PictureSize - 2);
+        }
+
+        /// <summary>Many pictures are dark and have nothing behind them, so they would be lost on the dark window.</summary>
+        private void Backdrop(UIButton row)
+        {
+            _kit.Shape(row, UiKit.Box, Pictures.Backdrop, 2, (RowHigh - PictureSize) / 2f, PictureSize, PictureSize);
+        }
+
         private void Scroll(UIComponent c, UIMouseEventParameter e)
         {
             if (_distance.isVisible && (_distance.containsMouse || _less.containsMouse || _more.containsMouse)) return;
@@ -169,6 +212,7 @@ namespace CS1Skins
         /// <summary>Unity takes a destroyed object off the list only at the end of the frame, so the children have to be taken off first.</summary>
         private void ClearList()
         {
+            _waiting.Clear();
             int n = _list.components.Count;
             UIComponent[] old = new UIComponent[n];
             for (int i = 0; i < n; i++) old[i] = _list.components[i];
@@ -194,7 +238,7 @@ namespace CS1Skins
                 BuildingInfo building = all[i];
                 UIButton b = Row(title, y, building, "pillar", delegate { Controller.Replace(PartKind.Pillar, _pillarType, building.name, 0); });
                 UiKit.Choose(b, building.name == chosen);
-                y += 30;
+                y += RowHigh + 2;
                 shown++;
             }
             return y;
@@ -212,7 +256,7 @@ namespace CS1Skins
                 PropInfo prop = all[i];
                 UIButton b = Row(title, y, prop, "light", delegate { Controller.Replace(PartKind.Light, 0, prop.name, Distance(PartKind.Light, 0, Kinds.DefaultLightDistance(Controller.CurrentInfo()))); });
                 UiKit.Choose(b, prop.name == chosen);
-                y += 30;
+                y += RowHigh + 2;
                 shown++;
             }
             return y;
@@ -236,7 +280,7 @@ namespace CS1Skins
                 TreeInfo tree = all[i];
                 UIButton b = Row(title, y, tree, "tree", delegate { ChooseTree(tree.name); });
                 UiKit.Choose(b, tree.name == chosen);
-                y += 30;
+                y += RowHigh + 2;
                 shown++;
             }
             return y;
@@ -254,7 +298,7 @@ namespace CS1Skins
                 PropInfo prop = all[i];
                 UIButton b = Row(title, y, prop, "wire", delegate { Controller.Replace(PartKind.Catenary, 0, prop.name, 0); });
                 UiKit.Choose(b, prop.name == chosen);
-                y += 30;
+                y += RowHigh + 2;
                 shown++;
             }
             return y;
@@ -318,17 +362,17 @@ namespace CS1Skins
             return y;
         }
 
-        /// <summary>One choice, with the picture that comes with the asset.</summary>
+        /// <summary>One choice, with the picture that comes with the asset, or one that is taken of it.</summary>
         private UIButton Row(string title, float y, PrefabInfo info, string kind, Action click)
         {
-            const float high = 28, picture = 24;
+            const float high = RowHigh, picture = PictureSize - 4;
             string shown = title;
             if (info != null && Keep.IsFavourite(kind, info.name)) shown = "* " + title;
             else if (info != null && Keep.IsHidden(kind, info.name)) shown = "- " + title;
             bool[] held = new bool[1];
             UIButton b = _kit.Button(_list, shown, 12, 0, y, Width - 2 * Pad - 8, high, delegate { if (!held[0]) click(); });
             b.textHorizontalAlignment = UIHorizontalAlignment.Left;
-            _kit.Inset(b, picture + 8, 4);
+            _kit.Inset(b, PictureSize + 10, 4);
             string name = info != null ? info.name : "";
             b.eventMouseDown += delegate(UIComponent c, UIMouseEventParameter e)
             {
@@ -340,7 +384,14 @@ namespace CS1Skins
                 e.Use();
             };
             b.tooltip = Text.KeptHelp;
-            if (!Lists.HasPicture(info)) return b;
+            if (info == null) return b;
+            if (!Lists.HasPicture(info))
+            {
+                if (Pictures.Known(info)) ShowTaken(b, info);
+                else _waiting.Add(new Waiting { Row = b, Info = info });
+                return b;
+            }
+            Backdrop(b);
             UISprite sprite = UiKit.Add<UISprite>(b);
             sprite.atlas = info.m_Atlas;
             sprite.spriteName = info.m_Thumbnail;
@@ -349,7 +400,7 @@ namespace CS1Skins
             Texture all = info.m_Atlas.texture;
             float wide = all == null ? picture : part.width * all.width, tall = all == null ? picture : part.height * all.height;
             float scale = Mathf.Min(picture / wide, picture / tall);
-            _kit.Put(sprite, 3 + (picture - wide * scale) / 2f, (high - tall * scale) / 2f, wide * scale, tall * scale);
+            _kit.Put(sprite, 4 + (picture - wide * scale) / 2f, (high - tall * scale) / 2f, wide * scale, tall * scale);
             return b;
         }
 
